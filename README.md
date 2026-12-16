@@ -1,1 +1,1 @@
-# team-project
+# ai-project
