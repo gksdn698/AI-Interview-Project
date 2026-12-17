@@ -1,0 +1,451 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createRecorder,
+  getSpeechSupport,
+  type Recorder,
+  type SpeechSupport,
+} from "@/lib/speech";
+import {
+  type InterviewQuestion,
+  type InterviewRole,
+  type InterviewType,
+} from "@/lib/questions";
+import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
+import { isGeneratedPressureQuestionSet } from "@/lib/pressure-questions";
+import InterviewReport from "./interview-report";
+
+type InterviewSessionProps = {
+  role: InterviewRole;
+  type: InterviewType;
+  mode: InterviewMode;
+  questions: InterviewQuestion[];
+};
+
+let supportCache: SpeechSupport | null = null;
+const subscribeToSupport = () => () => {};
+const getClientSupport = () => (supportCache ??= getSpeechSupport());
+const getServerSupport = () => null;
+const subscribeToGeneratedQuestions = () => () => {};
+const getServerGeneratedQuestions = () => null;
+
+function getClientGeneratedQuestions() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage.getItem(PRESSURE_QUESTIONS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function parseGeneratedQuestions(value: string | null, role: InterviewRole, type: InterviewType) {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!isGeneratedPressureQuestionSet(parsed)) return [];
+    return parsed.questions.map((question) => ({ ...question, role, type }));
+  } catch {
+    return [];
+  }
+}
+
+function formatTime(seconds: number) {
+  const totalSeconds = Math.floor(seconds);
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainder = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+}
+
+function combineAnswer(prefix: string, recognized: string) {
+  return [prefix.trim(), recognized.trim()].filter(Boolean).join(" ");
+}
+
+export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
+  const support = useSyncExternalStore(subscribeToSupport, getClientSupport, getServerSupport);
+  const generatedQuestionData = useSyncExternalStore(
+    subscribeToGeneratedQuestions,
+    getClientGeneratedQuestions,
+    getServerGeneratedQuestions,
+  );
+  const generatedQuestions = useMemo(
+    () => parseGeneratedQuestions(generatedQuestionData, role, type),
+    [generatedQuestionData, role, type],
+  );
+  const sessionQuestions = useMemo(
+    () => (mode === "pressure" ? generatedQuestions : questions),
+    [generatedQuestions, mode, questions],
+  );
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answers, setAnswers] = useState<string[]>([]);
+  const [speechDurations, setSpeechDurations] = useState<number[]>([]);
+  const [answer, setAnswer] = useState("");
+  const [interimText, setInterimText] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [listening, setListening] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [speechMessage, setSpeechMessage] = useState<string | null>(null);
+  const [speakingQuestion, setSpeakingQuestion] = useState(false);
+  const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
+
+  const recorder = useRef<Recorder | null>(null);
+  const questionUtterance = useRef<SpeechSynthesisUtterance | null>(null);
+  const startedAt = useRef(0);
+  const answerPrefix = useRef("");
+
+  useEffect(() => {
+    if (!listening) return;
+    const timerId = setInterval(() => {
+      setElapsed((performance.now() - startedAt.current) / 1000);
+    }, 200);
+    return () => clearInterval(timerId);
+  }, [listening]);
+
+  useEffect(
+    () => () => {
+      recorder.current?.abort();
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    },
+    [],
+  );
+
+  const question = sessionQuestions[currentIndex];
+  const canUseSpeech = support?.supported === true && support.secureContext;
+
+  if (mode === "pressure" && generatedQuestionData === null) {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 py-12">
+        <p role="status" className="text-center text-zinc-600 dark:text-zinc-300">
+          AI가 준비한 압박 질문을 불러오는 중이에요…
+        </p>
+      </main>
+    );
+  }
+
+  if (mode === "pressure" && sessionQuestions.length === 0) {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 py-12">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
+          <h1 className="text-xl font-bold">AI 압박 질문을 불러오지 못했어요.</h1>
+          <p className="mt-2 text-sm leading-6 text-zinc-500">처음 화면으로 돌아가 압박면접을 다시 시작해 주세요.</p>
+          <Link href="/" className="mt-5 inline-flex rounded-lg bg-orange-500 px-4 py-3 font-semibold text-white">
+            처음 화면으로
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  function stopQuestionSpeech() {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    questionUtterance.current = null;
+    setSpeakingQuestion(false);
+  }
+
+  function speakQuestion() {
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) {
+      setVoiceMessage("이 브라우저는 질문 음성 읽기를 지원하지 않아요.");
+      return;
+    }
+
+    const synthesis = window.speechSynthesis;
+    synthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(question.text);
+    utterance.lang = "ko-KR";
+    utterance.rate = 0.95;
+    const koreanVoice = synthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("ko"));
+    if (koreanVoice) utterance.voice = koreanVoice;
+
+    questionUtterance.current = utterance;
+    setVoiceMessage(null);
+    setSpeakingQuestion(true);
+
+    utterance.onend = () => {
+      if (questionUtterance.current !== utterance) return;
+      questionUtterance.current = null;
+      setSpeakingQuestion(false);
+    };
+    utterance.onerror = (event) => {
+      if (questionUtterance.current !== utterance) return;
+      questionUtterance.current = null;
+      setSpeakingQuestion(false);
+      if (event.error !== "canceled" && event.error !== "interrupted") {
+        setVoiceMessage("질문 음성을 재생하지 못했어요. 브라우저의 음성 설정을 확인해 주세요.");
+      }
+    };
+
+    try {
+      synthesis.speak(utterance);
+    } catch (error) {
+      questionUtterance.current = null;
+      setSpeakingQuestion(false);
+      setVoiceMessage(
+        `질문 음성을 재생하지 못했어요: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  function startRecording() {
+    stopQuestionSpeech();
+    setErrorMessage(null);
+    setSpeechMessage(null);
+    setInterimText("");
+    setElapsed(0);
+    answerPrefix.current = answer.trim();
+    startedAt.current = performance.now();
+
+    const nextRecorder = createRecorder({
+      lang: "ko-KR",
+      onText: (finalText, interim) => {
+        setAnswer(combineAnswer(answerPrefix.current, finalText));
+        setInterimText(interim);
+      },
+      onError: (_code, message) => {
+        setErrorMessage(message);
+        recorder.current?.abort();
+        recorder.current = null;
+        setListening(false);
+        setFinishing(false);
+        setInterimText("");
+        setElapsed(Math.max(0, (performance.now() - startedAt.current) / 1000));
+      },
+    });
+
+    recorder.current = nextRecorder;
+    setListening(true);
+
+    try {
+      nextRecorder.start();
+    } catch (error) {
+      nextRecorder.abort();
+      recorder.current = null;
+      setListening(false);
+      setElapsed(Math.max(0, (performance.now() - startedAt.current) / 1000));
+      setErrorMessage(
+        `음성 인식을 시작하지 못했어요: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  async function stopRecording() {
+    const activeRecorder = recorder.current;
+    if (!activeRecorder) return;
+
+    setListening(false);
+    setFinishing(true);
+    try {
+      const result = await activeRecorder.stop();
+      const updatedAnswer = combineAnswer(answerPrefix.current, result.text);
+      setAnswer(updatedAnswer);
+      setSpeechDurations((previous) => {
+        const next = [...previous];
+        next[currentIndex] = (next[currentIndex] ?? 0) + result.durationSec;
+        return next;
+      });
+      setInterimText("");
+      setElapsed(result.durationSec);
+      setSpeechMessage(
+        result.text.trim() ? null : "인식된 말이 없어요. 아래에 답변을 직접 입력해 주세요.",
+      );
+    } catch (error) {
+      setErrorMessage(`음성 인식을 마치지 못했어요: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      recorder.current = null;
+      setFinishing(false);
+    }
+  }
+
+  function moveToNextQuestion() {
+    if (listening || finishing) return;
+    stopQuestionSpeech();
+
+    const updatedAnswers = [...answers];
+    updatedAnswers[currentIndex] = answer.trim();
+    setAnswers(updatedAnswers);
+
+    if (currentIndex === sessionQuestions.length - 1) {
+      setCompleted(true);
+      return;
+    }
+
+    const nextIndex = currentIndex + 1;
+    setCurrentIndex(nextIndex);
+    setAnswer(updatedAnswers[nextIndex] ?? "");
+    setElapsed(0);
+    setErrorMessage(null);
+    setSpeechMessage(null);
+    setInterimText("");
+  }
+
+  function restartInterview() {
+    stopQuestionSpeech();
+    setAnswers(sessionQuestions.map(() => ""));
+    setSpeechDurations([]);
+    setCurrentIndex(0);
+    setAnswer("");
+    setElapsed(0);
+    setCompleted(false);
+    setErrorMessage(null);
+    setSpeechMessage(null);
+  }
+
+  if (completed) {
+    return (
+      <InterviewReport
+        role={role}
+        type={type}
+        mode={mode}
+        questions={sessionQuestions}
+        answers={answers}
+        speechDurations={speechDurations}
+        onRestart={restartInterview}
+      />
+    );
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8 sm:px-8 sm:py-12">
+      <header className="flex items-center justify-between gap-4">
+        <Link href="/" className="text-xl font-black tracking-tight text-orange-600">
+          take2
+        </Link>
+        <span className="text-sm text-zinc-500">
+          {role} · {type} · {mode === "pressure" ? "압박면접" : "일반 면접"}
+        </span>
+      </header>
+
+      <div className="mt-8">
+        <div className="flex items-center justify-between text-sm">
+          <span className="font-semibold">질문 {currentIndex + 1}</span>
+          <span className="text-zinc-500">전체 {sessionQuestions.length}개</span>
+        </div>
+        <div
+          className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
+          role="progressbar"
+          aria-label="면접 진행률"
+          aria-valuemin={0}
+          aria-valuemax={sessionQuestions.length}
+          aria-valuenow={currentIndex + 1}
+        >
+          <div
+            className="h-full rounded-full bg-orange-500 transition-all"
+            style={{ width: `${((currentIndex + 1) / sessionQuestions.length) * 100}%` }}
+          />
+        </div>
+      </div>
+
+      <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950 sm:p-8">
+        <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>
+        <h1 className="mt-3 text-2xl font-bold leading-relaxed sm:text-3xl">{question.text}</h1>
+
+        <div className="mt-5">
+          <button
+            type="button"
+            onClick={speakingQuestion ? stopQuestionSpeech : speakQuestion}
+            disabled={listening || finishing}
+            aria-pressed={speakingQuestion}
+            className="rounded-xl border border-orange-300 px-4 py-2.5 font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-800 dark:text-orange-300 dark:hover:bg-orange-950"
+          >
+            {speakingQuestion ? "질문 읽기 중지" : "면접관 질문 듣기"}
+          </button>
+          {voiceMessage && (
+            <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+              {voiceMessage}
+            </p>
+          )}
+          {speakingQuestion && (
+            <p role="status" aria-live="polite" className="mt-2 text-sm text-zinc-500">
+              면접관이 질문하는 중이에요.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          {listening ? (
+            <button
+              type="button"
+              onClick={stopRecording}
+              className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white hover:bg-red-700"
+            >
+              ■ 답변 끝
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={startRecording}
+              disabled={!canUseSpeech || finishing}
+              className="rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {finishing
+                ? "마무리 중…"
+                : support === null
+                  ? "브라우저 확인 중…"
+                  : canUseSpeech
+                    ? "● 답변 시작"
+                    : "음성 인식 사용 불가"}
+            </button>
+          )}
+          <span className="text-2xl font-semibold tabular-nums">{formatTime(elapsed)}</span>
+        </div>
+
+        {support === null && <p className="mt-3 text-sm text-zinc-500">브라우저의 음성 인식 지원 여부를 확인하고 있어요.</p>}
+        {support && !support.supported && (
+          <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+            이 브라우저는 음성 인식을 지원하지 않아요. 아래에 답변을 직접 입력해 주세요.
+          </p>
+        )}
+        {support?.supported && !support.secureContext && (
+          <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+            마이크를 사용하려면 HTTPS 또는 localhost로 접속해 주세요. 답변은 아래에 입력할 수 있어요.
+          </p>
+        )}
+        {errorMessage && (
+          <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            {errorMessage} 아래에 답변을 직접 입력할 수도 있어요.
+          </p>
+        )}
+        {speechMessage && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">{speechMessage}</p>}
+
+        <label htmlFor="answer" className="mt-6 block text-sm font-semibold">
+          답변
+        </label>
+        <textarea
+          id="answer"
+          value={answer}
+          onChange={(event) => {
+            setAnswer(event.target.value);
+            setSpeechMessage(null);
+          }}
+          disabled={listening || finishing}
+          placeholder="마이크를 사용할 수 없다면 여기에 답변을 입력하세요."
+          rows={7}
+          className="mt-2 w-full resize-y rounded-xl border border-zinc-300 bg-transparent p-4 leading-7 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:opacity-70 dark:border-zinc-700 dark:focus:ring-orange-950"
+        />
+        {interimText && <p aria-live="polite" className="mt-2 text-sm text-zinc-500">인식 중: {interimText}</p>}
+      </section>
+
+      <div className="mt-5 flex justify-end">
+        <button
+          type="button"
+          onClick={moveToNextQuestion}
+          disabled={listening || finishing}
+          className="rounded-xl bg-zinc-900 px-6 py-3 font-semibold text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+        >
+          {currentIndex === sessionQuestions.length - 1 ? "면접 마치기" : "다음 질문"}
+        </button>
+      </div>
+    </main>
+  );
+}

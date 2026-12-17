@@ -5,6 +5,7 @@
 // 확인이 끝나면 이 페이지는 지워도 됩니다. 실제 면접 화면은 같은 lib/speech.ts를 씁니다.
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import {
   checkLocalProcessing,
   createRecorder,
@@ -281,6 +282,16 @@ export default function SpeechTestPage() {
           </ol>
         </details>
       )}
+
+      <div className="mt-8 flex justify-center border-t border-zinc-200 pt-6 dark:border-zinc-800">
+        <Link
+          href="/"
+          aria-label="음성 테스트를 종료하고 처음 화면으로 이동"
+          className="min-w-40 rounded-xl border border-zinc-300 px-6 py-3 text-center font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+        >
+          종료
+        </Link>
+      </div>
     </main>
   );
 }

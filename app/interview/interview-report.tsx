@@ -1,0 +1,256 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { countFillerWords, countSyllables, FILLER_WORDS, speedLabel, syllablesPerMinute } from "@/lib/analysis";
+import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback";
+import { isFeedbackResponse } from "@/lib/feedback";
+import type { InterviewMode, InterviewQuestion, InterviewRole, InterviewType } from "@/lib/questions";
+
+type InterviewReportProps = {
+  role: InterviewRole;
+  type: InterviewType;
+  mode: InterviewMode;
+  questions: InterviewQuestion[];
+  answers: string[];
+  speechDurations: number[];
+  onRestart: () => void;
+};
+
+function formatDuration(seconds: number) {
+  return `${seconds.toFixed(1)}초`;
+}
+
+function getErrorMessage(value: unknown) {
+  if (typeof value !== "object" || value === null || !("error" in value)) return null;
+  return typeof value.error === "string" ? value.error : null;
+}
+
+export default function InterviewReport({
+  role,
+  type,
+  mode,
+  questions,
+  answers,
+  speechDurations,
+  onRestart,
+}: InterviewReportProps) {
+  const [feedback, setFeedback] = useState<FeedbackResponse | null>(null);
+  const [loadingFeedback, setLoadingFeedback] = useState(false);
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
+
+  const requestItems = questions.flatMap((question, index) => {
+    const answer = answers[index]?.trim() ?? "";
+    if (!answer) return [];
+    return [
+      {
+        questionId: question.id,
+        question: question.text,
+        answer,
+        speechDurationSec: speechDurations[index] ?? 0,
+      },
+    ];
+  });
+  const requestCharacterCount = requestItems.reduce(
+    (total, item) => total + item.question.length + item.answer.length,
+    0,
+  );
+  const requestTooLong =
+    requestItems.some((item) => item.answer.length > 5000 || item.question.length > 500) ||
+    requestCharacterCount > 20000;
+  const feedbackByQuestion = new Map(feedback?.items.map((item) => [item.questionId, item]) ?? []);
+
+  async function requestFeedback() {
+    if (requestItems.length === 0 || loadingFeedback) return;
+    if (requestTooLong) {
+      setFeedbackError("AI 분석에 보낼 답변이 너무 길어요. 답변당 5,000자, 전체 20,000자 이내로 줄여 주세요.");
+      return;
+    }
+
+    setLoadingFeedback(true);
+    setFeedbackError(null);
+    const requestBody: FeedbackRequest = { role, type, mode, items: requestItems };
+
+    try {
+      const response = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(requestBody),
+      });
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        setFeedbackError("피드백 서버가 올바른 응답을 주지 않았어요. 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+
+      if (!response.ok) {
+        setFeedbackError(getErrorMessage(payload) ?? "피드백을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+      if (!isFeedbackResponse(payload)) {
+        setFeedbackError("피드백 형식이 올바르지 않아요. 다시 요청해 주세요.");
+        return;
+      }
+
+      setFeedback(payload);
+    } catch {
+      setFeedbackError("피드백 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+    } finally {
+      setLoadingFeedback(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8 sm:px-8 sm:py-12">
+      <Link href="/" className="text-xl font-black tracking-tight text-orange-600">
+        take2
+      </Link>
+      <section className="mt-8 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950 sm:p-8">
+        <p className="text-sm font-semibold text-orange-600">
+          {role} · {type} · {mode === "pressure" ? "압박면접" : "일반 면접"}
+        </p>
+        <h1 className="mt-2 text-3xl font-bold">연습 결과 리포트</h1>
+        <p className="mt-2 text-sm leading-6 text-zinc-500">
+          AI 피드백은 참고용이며 합격 여부나 정답을 판단하지 않아요. 말 속도와 말버릇 후보도 답변 텍스트와 녹음 시간으로 계산한 참고 정보예요.
+        </p>
+
+        <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm leading-6 text-orange-950 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-100">
+          <p>
+            AI 피드백을 요청하면 질문과 답변 텍스트만 Gemini API로 전송됩니다. 오디오 파일은 보내지 않으며, 무료 등급에서는 Google의 데이터 처리 정책에 따라 입력과 출력이 제품 개선에 사용될 수 있습니다. take2는 음성이나 답변을 저장하지 않습니다.
+          </p>
+          <button
+            type="button"
+            onClick={requestFeedback}
+            disabled={requestItems.length === 0 || requestTooLong || loadingFeedback}
+            className="mt-3 rounded-lg bg-orange-600 px-4 py-2.5 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loadingFeedback ? "AI 피드백 분석 중…" : feedback ? "다시 분석하기" : "AI 피드백 받기"}
+          </button>
+          {requestItems.length === 0 && (
+            <p className="mt-2">분석할 답변이 없어 AI 피드백을 요청할 수 없어요.</p>
+          )}
+          {requestTooLong && (
+            <p className="mt-2">AI 분석은 답변당 5,000자, 전체 20,000자까지 지원합니다.</p>
+          )}
+        </div>
+
+        {feedbackError && (
+          <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            {feedbackError}
+          </p>
+        )}
+
+        <ol className="mt-6 space-y-5">
+          {questions.map((question, index) => {
+            const answer = answers[index]?.trim() ?? "";
+            const duration = speechDurations[index] ?? 0;
+            const syllablesPerMin = syllablesPerMinute(answer, duration);
+            const fillerCounts = countFillerWords(answer);
+            const foundFillers = FILLER_WORDS.filter((word) => fillerCounts[word] > 0);
+            const questionFeedback = feedbackByQuestion.get(question.id);
+
+            return (
+              <li key={question.id} className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900 sm:p-5">
+                <h2 className="font-semibold leading-6">
+                  <span className="mr-2 text-orange-600">{index + 1}.</span>
+                  {question.text}
+                </h2>
+                <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-700 dark:text-zinc-300">
+                  {answer || "작성한 답변이 없습니다."}
+                </p>
+
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  <div>
+                    <dt className="text-zinc-500">글자 수</dt>
+                    <dd className="mt-1 font-semibold">{countSyllables(answer)}음절</dd>
+                  </div>
+                  <div>
+                    <dt className="text-zinc-500">녹음 시간</dt>
+                    <dd className="mt-1 font-semibold">{duration > 0 ? formatDuration(duration) : "측정 안 됨"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-zinc-500">말 속도</dt>
+                    <dd className="mt-1 font-semibold">
+                      {syllablesPerMin === null
+                        ? "음성 답변에서 계산"
+                        : `${syllablesPerMin}음절/분 · ${speedLabel(syllablesPerMin)}`}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-zinc-500">말버릇 후보</dt>
+                    <dd className="mt-1 font-semibold">
+                      {foundFillers.length
+                        ? foundFillers.map((word) => `${word} ${fillerCounts[word]}회`).join(", ")
+                        : "텍스트에서 발견되지 않음"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {questionFeedback && (
+                  <section className="mt-5 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold">AI 피드백</h3>
+                      <span className="rounded-full bg-orange-100 px-2.5 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-900 dark:text-orange-100">
+                        질문 적합도: {questionFeedback.relevance}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6">{questionFeedback.assessment}</p>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <h4 className="text-sm font-semibold">좋았던 점</h4>
+                        <ul className="mt-1 list-inside list-disc space-y-1 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
+                          {questionFeedback.strengths.map((point, pointIndex) => (
+                            <li key={pointIndex}>{point}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-semibold">보완하면 좋은 점</h4>
+                        <ul className="mt-1 list-inside list-disc space-y-1 text-sm leading-6 text-zinc-600 dark:text-zinc-300">
+                          {questionFeedback.missingPoints.map((point, pointIndex) => (
+                            <li key={pointIndex}>{point}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                    <p className="mt-3 rounded-lg bg-white p-3 text-sm leading-6 dark:bg-zinc-950">
+                      <span className="font-semibold">말버릇 개선점: </span>
+                      {questionFeedback.fillerWordAdvice}
+                    </p>
+                    <p className="mt-3 rounded-lg bg-white p-3 text-sm leading-6 dark:bg-zinc-950">
+                      <span className="font-semibold">다음 답변에 적용하기: </span>
+                      {questionFeedback.nextStep}
+                    </p>
+                    <div className="mt-3 rounded-lg bg-white p-3 text-sm leading-6 dark:bg-zinc-950">
+                      <h4 className="font-semibold">고쳐 쓴 예시 답변</h4>
+                      <p className="mt-1 whitespace-pre-wrap">{questionFeedback.rewrittenAnswer}</p>
+                    </div>
+                  </section>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={onRestart}
+            className="rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600"
+          >
+            다시 연습하기
+          </button>
+          <Link
+            href="/"
+            className="rounded-xl border border-zinc-300 px-5 py-3 text-center font-semibold dark:border-zinc-700"
+          >
+            처음 화면으로
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}

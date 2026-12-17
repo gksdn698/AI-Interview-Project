@@ -27,3 +27,19 @@ export function speedLabel(spm: number | null): "느림" | "적당" | "빠름" |
   if (spm > 350) return "빠름";
   return "적당";
 }
+
+export const FILLER_WORDS = ["음", "어", "그게", "약간", "그니까", "그러니까"] as const;
+
+export type FillerCounts = Record<(typeof FILLER_WORDS)[number], number>;
+
+/** 인식되거나 입력된 답변 텍스트에서 독립된 말버릇 단어를 센다. */
+export function countFillerWords(text: string): FillerCounts {
+  const counts = Object.fromEntries(FILLER_WORDS.map((word) => [word, 0])) as FillerCounts;
+  const words = text.match(/[가-힣]+/g) ?? [];
+
+  for (const word of words) {
+    if (word in counts) counts[word as keyof FillerCounts] += 1;
+  }
+
+  return counts;
+}

@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AI 면접 리허설",
-  description: "한국어 음성 면접 연습과 말 습관 분석",
+  title: "take2 | AI 면접 연습",
+  description: "take2에서 직무별 질문으로 면접을 연습해 보세요.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

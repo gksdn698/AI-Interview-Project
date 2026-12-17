@@ -29,17 +29,18 @@
 | 질문 출제 | 직무(개발, PM, 디자인 등)와 면접 유형(인성, 직무)을 고르면 검수된 질문 은행에서 질문을 냄 |
 | 자막 표시 | 질문을 화면에 자막으로 표시 (소리 없는 환경과 접근성 고려) |
 | 버튼식 음성 답변 | "답변 시작"/"답변 끝" 버튼으로 녹음 구간을 정하고, 브라우저 Web Speech API로 받아 적음 |
-| 말 습관 분석 | 받아 적은 글자 수와 답변 시간으로 말 속도(분당 음절 수) 계산, 한국어 말버릇 횟수 집계 |
-| 답변 내용 피드백 | LLM이 STAR 구조, 두괄식, 길이를 기준으로 "잘한 점 1개, 고칠 점 2개, 다시 쓴 예시" 고정 형식으로 피드백 |
-| 결과 리포트 | 문항별 말 속도, 말버릇, 피드백을 한 페이지로 정리 |
+| 말 습관 분석 | 답변 텍스트의 음절 수·말버릇 후보와 녹음 시간으로 말 속도(분당 음절 수) 계산 |
+| 답변 내용 피드백 | 사용자가 요청하면 서버가 Gemini에 질문·답변 텍스트를 보내 질문 적합도, 빠진 내용, 말버릇 개선점, 고쳐 쓴 예시 답변을 생성 |
+| 결과 리포트 | 질문별 답변, 말 속도, 말버릇 후보와 AI 피드백을 한 화면에 정리 |
+| 압박면접 시뮬레이터 | 일반 면접과 분리된 모드. Gemini가 선택한 직무·면접 유형에 맞춰 질문 3개를 준비 |
 | 데모 모드 | 미리 저장한 샘플 면접 데이터를 재생해서 마이크 없이도 전체 흐름을 보여줌 |
-| 텍스트 입력 대체 | 마이크를 쓸 수 없을 때 타이핑으로 답변 (이 경우 말 습관 분석은 제외됨을 안내) |
+| 텍스트 입력 대체 | 마이크를 쓸 수 없을 때 타이핑으로 답변 (녹음 시간이 없으면 말 속도는 계산하지 않음) |
 
 ### P1 (시간 되면)
 
 | 기능 | 설명 |
 | --- | --- |
-| AI 면접관 음성(TTS) | 브라우저 speechSynthesis로 질문 읽어주기. AI가 말하는 동안은 음성 인식을 꺼서 자기 목소리를 받아 적지 않게 함 |
+| 면접관 음성(TTS) | 브라우저 speechSynthesis로 질문을 읽어 줌 (구현됨; 음성은 기기·브라우저에 따라 다름) |
 | 멈춤 분석 | Web Audio API로 마이크 음량을 측정해 답변 시작까지 걸린 시간과 중간 멈춤 구간 측정 |
 | 리포트 그래프·PDF 저장 | 리포트 그래프, `window.print`를 이용한 PDF 저장 |
 | 연습 기록 | 비로그인 시 브라우저 localStorage에 저장, 같은 질문의 이전 기록과 비교 |
@@ -76,13 +77,20 @@
 ## 개인정보 원칙
 
 - 음성 인식은 가능하면 브라우저의 기기 내 처리(`processLocally`) 옵션을 사용합니다. 한국어 지원 여부는 개발 초기에 테스트 후 결정합니다 (미정).
-- LLM에는 답변 텍스트만 보내고, 서버에 저장하지 않습니다.
+- AI 피드백은 사용자가 요청할 때 질문·답변 텍스트만 Gemini API로 보냅니다. take2는 요청과 결과를 저장하지 않고, 음성 파일은 AI API로 보내지 않습니다.
+- Gemini API 무료 등급에서는 Google의 데이터 처리 정책에 따라 전송된 입력과 출력이 제품 개선에 사용될 수 있습니다. [무료 등급·한도 및 모델별 요금](https://ai.google.dev/gemini-api/docs/pricing)과 [Gemini API 약관](https://ai.google.dev/gemini-api/docs/terms)을 확인하고, 화면에서도 전송 전에 이를 알립니다.
 - LLM API 키는 브라우저 코드에 넣지 않고 서버 측 함수를 거쳐 호출합니다.
 - 구글 로그인 시 이메일은 Supabase Auth가 관리하며, 구글에서 받은 이름과 프로필 사진은 저장하지 않습니다.
 - DB에는 닉네임과 분석 수치(말 속도, 말버릇 횟수, 답변 시간)만 저장합니다. 음성과 답변 텍스트는 저장하지 않습니다.
 - 모든 테이블에 RLS(행 수준 보안)를 적용해 본인 데이터만 읽고 쓸 수 있게 합니다.
 - 회원 탈퇴 시 계정과 연습 기록을 즉시 삭제합니다.
 - 가입 시 수집 항목, 목적, 보관 기간에 대한 동의를 받고, 개인정보 처리방침 페이지를 둡니다.
+
+## AI 피드백 설정
+
+- 로컬에서는 `.env.local`에 `GEMINI_API_KEY=...`를 추가합니다. 기존 환경변수는 지우지 말고 파일을 GitHub에 올리지 않습니다.
+- Vercel에서는 프로젝트의 **Settings → Environment Variables**에 `GEMINI_API_KEY`를 Preview와 Production 환경에 추가한 뒤 다시 배포합니다.
+- `.env.example`에는 변수 이름만 있으며 실제 키는 포함하지 않습니다.
 
 ## 기술 스택
 
@@ -91,7 +99,7 @@
 | 프레임워크 | Next.js (App Router) + TypeScript |
 | 스타일 | Tailwind CSS |
 | 음성 | Web Speech API (SpeechRecognition, speechSynthesis), Web Audio API |
-| LLM | 미정 (Claude 또는 OpenAI 중 빠르고 저렴한 모델, 개발 초기에 확정) |
+| LLM | Google Gemini API ([`gemini-3.8-flash`](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash), JSON 응답) |
 | 서버 측 API 호출 | Next.js Route Handler (`app/api/feedback/route.ts`) |
 | 인증 | Supabase Auth (구글 로그인) |
 | DB | Supabase (PostgreSQL + RLS) |
@@ -123,18 +131,21 @@
 ```
 app/
   page.tsx                ← 직무·유형 선택
+  interview-start-form.tsx ← 일반/압박 모드와 AI 압박 질문 생성
   interview/page.tsx      ← 질문 자막, 버튼식 답변
-  report/page.tsx         ← 결과 리포트
+  interview/interview-report.tsx ← 말 습관 분석, 질문별 AI 피드백 리포트
   mypage/page.tsx         ← (P1) 닉네임 수정, 연습 기록, 회원 탈퇴
   privacy/page.tsx        ← (P1) 개인정보 처리방침
-  api/feedback/route.ts   ← LLM 호출 (API 키는 여기서만 사용)
+  api/feedback/route.ts   ← LLM 호출 (API 키는 서버에서만 사용)
 lib/
+  interview-options.ts    ← 직무·면접 유형·모드 선택지
   speech.ts               ← 음성 인식
-  analysis.ts             ← 말 속도, 한국어 말버릇 집계
+  analysis.ts             ← 말 속도, 한국어 말버릇 후보 집계
+  feedback.ts             ← 피드백 요청·응답 타입
   storage.ts              ← localStorage / DB 연습 기록
   supabase.ts             ← Supabase 클라이언트
 data/
-  questions.json          ← 질문 은행
+  questions.json          ← 일반 면접 질문 은행
   demo-session.json       ← 데모 모드용 샘플
 supabase/
   migrations/             ← 테이블, RLS 정책 SQL
