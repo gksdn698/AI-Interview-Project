@@ -14,7 +14,7 @@ import {
   type InterviewType,
 } from "@/lib/questions";
 import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
-import { isGeneratedPressureQuestionSet } from "@/lib/pressure-questions";
+import { isPressureQuestionSet } from "@/lib/pressure-questions";
 import InterviewReport from "./interview-report";
 
 type InterviewSessionProps = {
@@ -28,10 +28,10 @@ let supportCache: SpeechSupport | null = null;
 const subscribeToSupport = () => () => {};
 const getClientSupport = () => (supportCache ??= getSpeechSupport());
 const getServerSupport = () => null;
-const subscribeToGeneratedQuestions = () => () => {};
-const getServerGeneratedQuestions = () => null;
+const subscribeToPressureQuestions = () => () => {};
+const getServerPressureQuestions = () => null;
 
-function getClientGeneratedQuestions() {
+function getClientPressureQuestions() {
   if (typeof window === "undefined") return null;
   try {
     return window.sessionStorage.getItem(PRESSURE_QUESTIONS_STORAGE_KEY);
@@ -40,11 +40,11 @@ function getClientGeneratedQuestions() {
   }
 }
 
-function parseGeneratedQuestions(value: string | null, role: InterviewRole, type: InterviewType) {
+function parsePressureQuestions(value: string | null, role: InterviewRole, type: InterviewType) {
   if (!value) return [];
   try {
     const parsed: unknown = JSON.parse(value);
-    if (!isGeneratedPressureQuestionSet(parsed)) return [];
+    if (!isPressureQuestionSet(parsed)) return [];
     return parsed.questions.map((question) => ({ ...question, role, type }));
   } catch {
     return [];
@@ -64,18 +64,18 @@ function combineAnswer(prefix: string, recognized: string) {
 
 export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
   const support = useSyncExternalStore(subscribeToSupport, getClientSupport, getServerSupport);
-  const generatedQuestionData = useSyncExternalStore(
-    subscribeToGeneratedQuestions,
-    getClientGeneratedQuestions,
-    getServerGeneratedQuestions,
+  const pressureQuestionData = useSyncExternalStore(
+    subscribeToPressureQuestions,
+    getClientPressureQuestions,
+    getServerPressureQuestions,
   );
-  const generatedQuestions = useMemo(
-    () => parseGeneratedQuestions(generatedQuestionData, role, type),
-    [generatedQuestionData, role, type],
+  const pressureQuestions = useMemo(
+    () => parsePressureQuestions(pressureQuestionData, role, type),
+    [pressureQuestionData, role, type],
   );
   const sessionQuestions = useMemo(
-    () => (mode === "pressure" ? generatedQuestions : questions),
-    [generatedQuestions, mode, questions],
+    () => (mode === "pressure" ? pressureQuestions : questions),
+    [mode, pressureQuestions, questions],
   );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
@@ -117,11 +117,11 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   const question = sessionQuestions[currentIndex];
   const canUseSpeech = support?.supported === true && support.secureContext;
 
-  if (mode === "pressure" && generatedQuestionData === null) {
+  if (mode === "pressure" && pressureQuestionData === null) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 py-12">
         <p role="status" className="text-center text-zinc-600 dark:text-zinc-300">
-          AI가 준비한 압박 질문을 불러오는 중이에요…
+          준비된 압박 질문을 불러오는 중이에요…
         </p>
       </main>
     );
@@ -131,7 +131,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 py-12">
         <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
-          <h1 className="text-xl font-bold">AI 압박 질문을 불러오지 못했어요.</h1>
+          <h1 className="text-xl font-bold">압박 질문을 불러오지 못했어요.</h1>
           <p className="mt-2 text-sm leading-6 text-zinc-500">처음 화면으로 돌아가 압박면접을 다시 시작해 주세요.</p>
           <Link href="/" className="mt-5 inline-flex rounded-lg bg-orange-500 px-4 py-3 font-semibold text-white">
             처음 화면으로

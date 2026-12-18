@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/gemini-json.test.mjs"
+    "test": "node --experimental-strip-types --test lib/gemini-json.test.mjs lib/pressure-questions.test.mjs"
   },
   "dependencies": {
     "next": "16.5.2",

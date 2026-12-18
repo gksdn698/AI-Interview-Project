@@ -131,7 +131,7 @@
 ```
 app/
   page.tsx                ← 직무·유형 선택
-  interview-start-form.tsx ← 일반/압박 모드와 AI 압박 질문 생성
+  interview-start-form.tsx ← 일반/압박 모드와 준비된 압박 질문 선택
   interview/page.tsx      ← 질문 자막, 버튼식 답변
   interview/interview-report.tsx ← 말 습관 분석, 질문별 AI 피드백 리포트
   mypage/page.tsx         ← (P1) 닉네임 수정, 연습 기록, 회원 탈퇴
@@ -139,6 +139,7 @@ app/
   api/feedback/route.ts   ← LLM 호출 (API 키는 서버에서만 사용)
 lib/
   interview-options.ts    ← 직무·면접 유형·모드 선택지
+  pressure-questions.ts   ← 직무·면접 유형별 준비된 압박 질문
   speech.ts               ← 음성 인식
   analysis.ts             ← 말 속도, 한국어 말버릇 후보 집계
   feedback.ts             ← 피드백 요청·응답 타입
