@@ -64,9 +64,9 @@ function combineAnswer(prefix: string, recognized: string) {
 }
 
 const pressurePanelMembers = [
-  { title: "실무 면접관", variant: "specialist" },
-  { title: "팀 리드", variant: "lead" },
-  { title: "인사 담당자", variant: "hr" },
+  { title: "실무 면접관", variant: "hedgehog" },
+  { title: "팀 리드", variant: "capybara" },
+  { title: "인사 담당자", variant: "owl" },
 ] as const;
 
 export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
