@@ -64,9 +64,9 @@ function combineAnswer(prefix: string, recognized: string) {
 }
 
 const pressurePanelMembers = [
-  { title: "실무 면접관", variant: "hedgehog" },
-  { title: "팀 리드", variant: "capybara" },
-  { title: "인사 담당자", variant: "owl" },
+  { title: "실무 면접관", variant: "cat" },
+  { title: "팀 리드", variant: "dog" },
+  { title: "인사 담당자", variant: "rabbit" },
 ] as const;
 
 export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
@@ -410,7 +410,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
                 />
                 {interviewerStatus}
               </p>
-              <div className="mt-5 flex justify-center -space-x-8 sm:-space-x-12">
+              <div className="mt-5 flex justify-center -space-x-8 sm:-space-x-4">
                 {pressurePanelMembers.map((member, index) => {
                   const asksCurrentQuestion = index === activePanelIndex;
                   return (
