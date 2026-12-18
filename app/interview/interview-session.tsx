@@ -63,6 +63,12 @@ function combineAnswer(prefix: string, recognized: string) {
   return [prefix.trim(), recognized.trim()].filter(Boolean).join(" ");
 }
 
+const pressurePanelMembers = [
+  { title: "실무 면접관", variant: "specialist" },
+  { title: "팀 리드", variant: "lead" },
+  { title: "인사 담당자", variant: "hr" },
+] as const;
+
 export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
   const support = useSyncExternalStore(subscribeToSupport, getClientSupport, getServerSupport);
   const pressureQuestionData = useSyncExternalStore(
@@ -117,13 +123,23 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   const question = sessionQuestions[currentIndex];
   const canUseSpeech = support?.supported === true && support.secureContext;
-  const interviewerStatus = listening
-    ? "답변을 듣고 있어요."
-    : speakingQuestion
-      ? "질문을 읽고 있어요."
-      : finishing
-        ? "답변을 정리하고 있어요."
-        : "편하게 답변해 주세요.";
+  const activePanelIndex = currentIndex % pressurePanelMembers.length;
+  const interviewerStatus =
+    mode === "pressure"
+      ? listening
+        ? "세 명의 면접관이 답변을 듣고 있어요."
+        : speakingQuestion
+          ? "이번 질문 담당 면접관이 질문하고 있어요."
+          : finishing
+            ? "면접관들이 답변을 정리하고 있어요."
+            : "세 명의 면접관이 질문을 기다리고 있어요."
+      : listening
+        ? "답변을 듣고 있어요."
+        : speakingQuestion
+          ? "질문을 읽고 있어요."
+          : finishing
+            ? "답변을 정리하고 있어요."
+            : "편하게 답변해 주세요.";
 
   if (mode === "pressure" && pressureQuestionData === null) {
     return (
@@ -368,31 +384,93 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
         </section>
 
         <section className="mt-5 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
-          <div className="flex items-center gap-3">
-            <div
-              className={`h-16 w-16 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 ${
-                listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-950" : ""
-              }`}
-            >
-              <InterviewerAvatar speaking={speakingQuestion} listening={listening} />
-            </div>
-            <div className="min-w-0">
-              <p className="font-bold">면접관</p>
+          {mode === "pressure" ? (
+            <div className="rounded-2xl bg-[#1f2d3d] p-4 text-white sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200">
+                    Pressure Panel
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold sm:text-xl">3대1 압박 면접</h2>
+                </div>
+                <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-200">
+                  PANEL × 3
+                </span>
+              </div>
               <p
                 role="status"
                 aria-live="polite"
-                className="mt-1 flex items-center gap-2 text-sm text-zinc-500"
+                className="mt-3 flex items-center gap-2 text-sm text-slate-300"
               >
                 <span
                   aria-hidden="true"
                   className={`h-2 w-2 shrink-0 rounded-full ${
-                    listening ? "interviewer-status-active bg-orange-500" : "bg-emerald-500"
+                    listening ? "interviewer-status-active bg-orange-400" : "bg-emerald-400"
                   }`}
                 />
                 {interviewerStatus}
               </p>
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+                {pressurePanelMembers.map((member, index) => {
+                  const asksCurrentQuestion = index === activePanelIndex;
+                  return (
+                    <div
+                      key={member.title}
+                      className={`rounded-2xl border px-1.5 py-3 text-center sm:px-3 ${
+                        asksCurrentQuestion
+                          ? "border-orange-300/60 bg-orange-400/10"
+                          : "border-white/10 bg-white/5"
+                      }`}
+                    >
+                      <div
+                        className={`mx-auto h-20 w-20 rounded-full bg-white/90 p-1 shadow-md sm:h-24 sm:w-24 ${
+                          listening ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#1f2d3d]" : ""
+                        }`}
+                      >
+                        <InterviewerAvatar
+                          variant={member.variant}
+                          speaking={speakingQuestion && asksCurrentQuestion}
+                          listening={listening}
+                        />
+                      </div>
+                      <p className="mt-2 text-[11px] font-semibold leading-tight text-white sm:text-sm">
+                        {member.title}
+                      </p>
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        {asksCurrentQuestion ? "이번 질문 담당" : "면접 패널"}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-5 rounded-2xl bg-[#f5f1ea] p-4 dark:bg-zinc-800">
+              <div
+                className={`h-24 w-24 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 sm:h-28 sm:w-28 ${
+                  listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-800" : ""
+                }`}
+              >
+                <InterviewerAvatar speaking={speakingQuestion} listening={listening} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-lg font-bold">면접관</p>
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-2 flex items-center gap-2 text-sm text-zinc-500"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 shrink-0 rounded-full ${
+                      listening ? "interviewer-status-active bg-orange-500" : "bg-emerald-500"
+                    }`}
+                  />
+                  {interviewerStatus}
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="relative mt-5 rounded-2xl rounded-tl-sm bg-[#f5f1ea] p-5 dark:bg-zinc-800">
             <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>

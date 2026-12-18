@@ -102,7 +102,7 @@ export default function InterviewStartForm() {
 
       {mode === "pressure" && (
         <p className="text-sm leading-6 text-zinc-500">
-          선택한 직무와 면접 유형에 맞는 미리 준비된 압박 질문 3개로 바로 시작합니다. AI 서버 상태와 관계없이 이용할 수 있어요.
+          세 명의 면접관이 돌아가며 질문하는 3대1 압박면접입니다. 미리 준비된 질문 3개로 바로 시작해요.
         </p>
       )}
 
