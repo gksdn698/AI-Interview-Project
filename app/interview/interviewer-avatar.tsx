@@ -130,12 +130,12 @@ export default function InterviewerAvatar({
         />
       )}
       <path d="M43 40c4-3 9-4 14-2M70 38c5-2 10-1 14 2" fill="none" stroke={appearance.hair} strokeLinecap="round" strokeWidth="2.5" />
-      <g className="interviewer-eye">
+      <g>
         <ellipse cx="51" cy="49" rx="4.3" ry="3.3" fill="#FFF8F0" />
         <circle cx="52" cy="49" r="2" fill="#49352F" />
         <circle cx="52.7" cy="48.4" r="0.65" fill="#FFFFFF" />
       </g>
-      <g className="interviewer-eye">
+      <g>
         <ellipse cx="77" cy="49" rx="4.3" ry="3.3" fill="#FFF8F0" />
         <circle cx="76" cy="49" r="2" fill="#49352F" />
         <circle cx="76.7" cy="48.4" r="0.65" fill="#FFFFFF" />
@@ -151,11 +151,10 @@ export default function InterviewerAvatar({
       <ellipse cx="47" cy="61" rx="5" ry="2.5" fill="#D98573" opacity="0.17" />
       <ellipse cx="81" cy="61" rx="5" ry="2.5" fill="#D98573" opacity="0.17" />
       {speaking ? (
-        <path
-          className="interviewer-mouth-talking"
-          d="M57 67c4-4 11-4 15 0-1 6-13 7-15 0Z"
-          fill="#974F49"
-        />
+        <g className="interviewer-mouth-talking">
+          <path d="M57 67c4-4 11-4 15 0-1 6-13 7-15 0Z" fill="#974F49" />
+          <path d="M60 66.4c2.5-1 5.5-1 8 0" fill="none" stroke="#FFF1E8" strokeLinecap="round" strokeWidth="1.4" />
+        </g>
       ) : (
         <path d="M58 67c4 3 10 3 14 0" fill="none" stroke="#974F49" strokeLinecap="round" strokeWidth="2.4" />
       )}

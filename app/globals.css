@@ -52,21 +52,21 @@ body {
   }
 }
 
-@keyframes interviewer-blink {
-  0%, 92%, 94%, 100% {
-    transform: scaleY(1);
-  }
-  93% {
+@keyframes interviewer-talk {
+  0%, 100% {
     transform: scaleY(0.12);
   }
-}
-
-@keyframes interviewer-talk {
-  from {
-    transform: scaleY(0.35);
+  22% {
+    transform: scaleY(1.05);
   }
-  to {
-    transform: scaleY(1);
+  43% {
+    transform: scaleY(0.2);
+  }
+  68% {
+    transform: scaleY(0.82);
+  }
+  84% {
+    transform: scaleY(0.16);
   }
 }
 
@@ -91,16 +91,10 @@ body {
   animation: interviewer-speaking 0.8s ease-in-out infinite;
 }
 
-.interviewer-eye {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: interviewer-blink 5s ease-in-out infinite;
-}
-
 .interviewer-mouth-talking {
   transform-box: fill-box;
   transform-origin: center;
-  animation: interviewer-talk 0.2s ease-in-out infinite alternate;
+  animation: interviewer-talk 0.42s ease-in-out infinite;
 }
 
 .interviewer-status-active {
@@ -111,9 +105,12 @@ body {
   .interviewer-idle,
   .interviewer-listening,
   .interviewer-speaking,
-  .interviewer-eye,
   .interviewer-mouth-talking,
   .interviewer-status-active {
     animation: none;
+  }
+
+  .interviewer-mouth-talking {
+    transform: scaleY(0.12);
   }
 }
