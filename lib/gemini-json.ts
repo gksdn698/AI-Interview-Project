@@ -20,8 +20,9 @@ type GeminiJsonRequest = {
 };
 
 const PRIMARY_GEMINI_MODEL = "gemini-3.8-flash";
-const FALLBACK_GEMINI_MODEL = "gemini-3.6-flash";
+const FALLBACK_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"] as const;
 const GEMINI_TIMEOUT_MS = 45_000;
+const FALLBACK_GEMINI_TIMEOUT_MS = 20_000;
 const RETRY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -52,6 +53,7 @@ async function requestGeminiModel(
   { instructions, input, schema, maxOutputTokens }: GeminiJsonRequest,
   apiKey: string,
   model: string,
+  timeoutMs = GEMINI_TIMEOUT_MS,
 ): Promise<GeminiJsonResult> {
   const startedAt = Date.now();
   let response: Response;
@@ -74,7 +76,7 @@ async function requestGeminiModel(
             thinkingConfig: { thinkingLevel: "LOW" },
           },
         }),
-        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     );
   } catch (error) {
@@ -82,7 +84,7 @@ async function requestGeminiModel(
     if (timedOut) {
       console.warn("[Gemini] request timed out", {
         model,
-        timeoutMs: GEMINI_TIMEOUT_MS,
+        timeoutMs,
       });
     } else {
       console.error("[Gemini] request failed before receiving a response", {
@@ -176,17 +178,26 @@ export async function requestGeminiJson(request: GeminiJsonRequest): Promise<Gem
     }
   }
 
-  console.warn("[Gemini] primary model unavailable; trying fallback model", {
-    primaryModel: PRIMARY_GEMINI_MODEL,
-    fallbackModel: FALLBACK_GEMINI_MODEL,
-    code: primaryResult.code,
-  });
-  const fallbackResult = await requestGeminiModel(request, apiKey, FALLBACK_GEMINI_MODEL);
-  if (fallbackResult.ok) return fallbackResult;
+  for (const model of FALLBACK_GEMINI_MODELS) {
+    console.warn("[Gemini] trying fallback model", {
+      primaryModel: PRIMARY_GEMINI_MODEL,
+      fallbackModel: model,
+      code: primaryResult.code,
+    });
+    const fallbackResult = await requestGeminiModel(
+      request,
+      apiKey,
+      model,
+      FALLBACK_GEMINI_TIMEOUT_MS,
+    );
+    if (fallbackResult.ok) return fallbackResult;
+    if (fallbackResult.code === "invalid_key") return fallbackResult;
 
-  console.error("[Gemini] fallback model failed", {
-    model: FALLBACK_GEMINI_MODEL,
-    code: fallbackResult.code,
-  });
+    console.error("[Gemini] fallback model failed", {
+      model,
+      code: fallbackResult.code,
+    });
+  }
+
   return { ok: false, code: "busy" };
 }

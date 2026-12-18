@@ -99,7 +99,7 @@
 | 프레임워크 | Next.js (App Router) + TypeScript |
 | 스타일 | Tailwind CSS |
 | 음성 | Web Speech API (SpeechRecognition, speechSynthesis), Web Audio API |
-| LLM | Google Gemini API ([`gemini-3.8-flash`](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash), JSON 응답) |
+| LLM | Google Gemini API ([`gemini-3.8-flash`](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash) 우선, [`gemini-3.5-flash-lite`](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite) 및 [`gemini-3.6-flash`](https://ai.google.dev/gemini-api/docs/models/gemini-3.6-flash) 대체, JSON 응답) |
 | 서버 측 API 호출 | Next.js Route Handler (`app/api/feedback/route.ts`) |
 | 인증 | Supabase Auth (구글 로그인) |
 | DB | Supabase (PostgreSQL + RLS) |
