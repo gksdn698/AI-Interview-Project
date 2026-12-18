@@ -324,163 +324,177 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-8 sm:px-8 sm:py-12">
-      <header className="flex items-center justify-between gap-4">
-        <Link href="/" className="text-xl font-black tracking-tight text-orange-600">
-          take2
-        </Link>
-        <span className="text-sm text-zinc-500">
-          {role} · {type} · {mode === "pressure" ? "압박면접" : "일반 면접"}
-        </span>
-      </header>
-
-      <div className="mt-8">
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-semibold">질문 {currentIndex + 1}</span>
-          <span className="text-zinc-500">전체 {sessionQuestions.length}개</span>
-        </div>
-        <div
-          className="mt-2 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-          role="progressbar"
-          aria-label="면접 진행률"
-          aria-valuemin={0}
-          aria-valuemax={sessionQuestions.length}
-          aria-valuenow={currentIndex + 1}
-        >
-          <div
-            className="h-full rounded-full bg-orange-500 transition-all"
-            style={{ width: `${((currentIndex + 1) / sessionQuestions.length) * 100}%` }}
-          />
-        </div>
-      </div>
-
-      <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950 sm:p-8">
-        <div className="flex items-center gap-3">
-          <div
-            className={`h-16 w-16 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 ${
-              listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-950" : ""
-            }`}
-          >
-            <InterviewerAvatar speaking={speakingQuestion} listening={listening} />
-          </div>
-          <div className="min-w-0">
-            <p className="font-bold">면접관</p>
-            <p
-              role="status"
-              aria-live="polite"
-              className="mt-1 flex items-center gap-2 text-sm text-zinc-500"
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${
-                  listening ? "interviewer-status-active bg-orange-500" : "bg-emerald-500"
-                }`}
-              />
-              {interviewerStatus}
+    <main className="min-h-screen w-full bg-[#f3f0e9] px-5 py-7 dark:bg-zinc-950 sm:px-8 sm:py-10">
+      <div className="mx-auto max-w-3xl">
+        <header className="flex items-center justify-between gap-4">
+          <Link href="/" className="text-xl font-black tracking-tight text-orange-600">
+            take2
+          </Link>
+          <div className="text-right">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-700 dark:text-orange-300">
+              Interview Room
+            </p>
+            <p className="mt-1 text-xs text-zinc-500 sm:text-sm">
+              {role} · {type} · {mode === "pressure" ? "압박면접" : "일반 면접"}
             </p>
           </div>
-        </div>
+        </header>
 
-        <div className="relative mt-5 rounded-2xl rounded-tl-sm bg-zinc-50 p-5 dark:bg-zinc-900">
-          <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>
-          <h1 className="mt-2 text-2xl font-bold leading-relaxed sm:text-3xl">{question.text}</h1>
-        </div>
+        <section className="mt-7 rounded-2xl bg-[#1f2d3d] p-5 text-white shadow-lg shadow-slate-900/10 sm:p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">Interview Session</p>
+              <p className="mt-1 font-semibold">면접이 진행 중이에요</p>
+            </div>
+            <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-semibold tabular-nums text-slate-200">
+              {String(currentIndex + 1).padStart(2, "0")}{" "}
+              <span className="text-slate-400">/ {String(sessionQuestions.length).padStart(2, "0")}</span>
+            </span>
+          </div>
+          <div
+            className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15"
+            role="progressbar"
+            aria-label="면접 진행률"
+            aria-valuemin={0}
+            aria-valuemax={sessionQuestions.length}
+            aria-valuenow={currentIndex + 1}
+          >
+            <div
+              className="h-full rounded-full bg-orange-400 transition-all"
+              style={{ width: `${((currentIndex + 1) / sessionQuestions.length) * 100}%` }}
+            />
+          </div>
+          <p className="mt-2 text-right text-xs text-slate-400">전체 {sessionQuestions.length}개 질문</p>
+        </section>
 
-        <div className="mt-5">
+        <section className="mt-5 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
+          <div className="flex items-center gap-3">
+            <div
+              className={`h-16 w-16 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 ${
+                listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-950" : ""
+              }`}
+            >
+              <InterviewerAvatar speaking={speakingQuestion} listening={listening} />
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold">면접관</p>
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-1 flex items-center gap-2 text-sm text-zinc-500"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    listening ? "interviewer-status-active bg-orange-500" : "bg-emerald-500"
+                  }`}
+                />
+                {interviewerStatus}
+              </p>
+            </div>
+          </div>
+
+          <div className="relative mt-5 rounded-2xl rounded-tl-sm bg-[#f5f1ea] p-5 dark:bg-zinc-800">
+            <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>
+            <h1 className="mt-2 text-2xl font-bold leading-relaxed sm:text-3xl">{question.text}</h1>
+          </div>
+
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={speakingQuestion ? stopQuestionSpeech : speakQuestion}
+              disabled={listening || finishing}
+              aria-pressed={speakingQuestion}
+              className="rounded-xl border border-orange-300 px-4 py-2.5 font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-800 dark:text-orange-300 dark:hover:bg-orange-950"
+            >
+              {speakingQuestion ? "질문 읽기 중지" : "면접관 질문 듣기"}
+            </button>
+            {voiceMessage && (
+              <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">
+                {voiceMessage}
+              </p>
+            )}
+            {speakingQuestion && (
+              <p role="status" aria-live="polite" className="mt-2 text-sm text-zinc-500">
+                면접관이 질문하는 중이에요.
+              </p>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            {listening ? (
+              <button
+                type="button"
+                onClick={stopRecording}
+                className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white hover:bg-red-700"
+              >
+                ■ 답변 끝
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startRecording}
+                disabled={!canUseSpeech || finishing}
+                className="rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {finishing
+                  ? "마무리 중…"
+                  : support === null
+                    ? "브라우저 확인 중…"
+                    : canUseSpeech
+                      ? "● 답변 시작"
+                      : "음성 인식 사용 불가"}
+              </button>
+            )}
+            <span className="text-2xl font-semibold tabular-nums">{formatTime(elapsed)}</span>
+          </div>
+
+          {support === null && <p className="mt-3 text-sm text-zinc-500">브라우저의 음성 인식 지원 여부를 확인하고 있어요.</p>}
+          {support && !support.supported && (
+            <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+              이 브라우저는 음성 인식을 지원하지 않아요. 아래에 답변을 직접 입력해 주세요.
+            </p>
+          )}
+          {support?.supported && !support.secureContext && (
+            <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
+              마이크를 사용하려면 HTTPS 또는 localhost로 접속해 주세요. 답변은 아래에 입력할 수 있어요.
+            </p>
+          )}
+          {errorMessage && (
+            <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+              {errorMessage} 아래에 답변을 직접 입력할 수도 있어요.
+            </p>
+          )}
+          {speechMessage && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">{speechMessage}</p>}
+
+          <label htmlFor="answer" className="mt-6 block text-sm font-semibold">
+            답변
+          </label>
+          <textarea
+            id="answer"
+            value={answer}
+            onChange={(event) => {
+              setAnswer(event.target.value);
+              setSpeechMessage(null);
+            }}
+            disabled={listening || finishing}
+            placeholder="마이크를 사용할 수 없다면 여기에 답변을 입력하세요."
+            rows={7}
+            className="mt-2 w-full resize-y rounded-xl border border-zinc-300 bg-transparent p-4 leading-7 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:opacity-70 dark:border-zinc-700 dark:focus:ring-orange-950"
+          />
+          {interimText && <p aria-live="polite" className="mt-2 text-sm text-zinc-500">인식 중: {interimText}</p>}
+        </section>
+
+        <div className="mt-5 flex justify-end">
           <button
             type="button"
-            onClick={speakingQuestion ? stopQuestionSpeech : speakQuestion}
+            onClick={moveToNextQuestion}
             disabled={listening || finishing}
-            aria-pressed={speakingQuestion}
-            className="rounded-xl border border-orange-300 px-4 py-2.5 font-semibold text-orange-700 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-orange-800 dark:text-orange-300 dark:hover:bg-orange-950"
+            className="rounded-xl bg-[#1f2d3d] px-6 py-3 font-semibold text-white hover:bg-[#2b4056] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
-            {speakingQuestion ? "질문 읽기 중지" : "면접관 질문 듣기"}
+            {currentIndex === sessionQuestions.length - 1 ? "면접 마치기" : "다음 질문"}
           </button>
-          {voiceMessage && (
-            <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">
-              {voiceMessage}
-            </p>
-          )}
-          {speakingQuestion && (
-            <p role="status" aria-live="polite" className="mt-2 text-sm text-zinc-500">
-              면접관이 질문하는 중이에요.
-            </p>
-          )}
         </div>
-
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          {listening ? (
-            <button
-              type="button"
-              onClick={stopRecording}
-              className="rounded-xl bg-red-600 px-5 py-3 font-semibold text-white hover:bg-red-700"
-            >
-              ■ 답변 끝
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={startRecording}
-              disabled={!canUseSpeech || finishing}
-              className="rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {finishing
-                ? "마무리 중…"
-                : support === null
-                  ? "브라우저 확인 중…"
-                  : canUseSpeech
-                    ? "● 답변 시작"
-                    : "음성 인식 사용 불가"}
-            </button>
-          )}
-          <span className="text-2xl font-semibold tabular-nums">{formatTime(elapsed)}</span>
-        </div>
-
-        {support === null && <p className="mt-3 text-sm text-zinc-500">브라우저의 음성 인식 지원 여부를 확인하고 있어요.</p>}
-        {support && !support.supported && (
-          <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
-            이 브라우저는 음성 인식을 지원하지 않아요. 아래에 답변을 직접 입력해 주세요.
-          </p>
-        )}
-        {support?.supported && !support.secureContext && (
-          <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">
-            마이크를 사용하려면 HTTPS 또는 localhost로 접속해 주세요. 답변은 아래에 입력할 수 있어요.
-          </p>
-        )}
-        {errorMessage && (
-          <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-            {errorMessage} 아래에 답변을 직접 입력할 수도 있어요.
-          </p>
-        )}
-        {speechMessage && <p className="mt-3 text-sm text-amber-700 dark:text-amber-300">{speechMessage}</p>}
-
-        <label htmlFor="answer" className="mt-6 block text-sm font-semibold">
-          답변
-        </label>
-        <textarea
-          id="answer"
-          value={answer}
-          onChange={(event) => {
-            setAnswer(event.target.value);
-            setSpeechMessage(null);
-          }}
-          disabled={listening || finishing}
-          placeholder="마이크를 사용할 수 없다면 여기에 답변을 입력하세요."
-          rows={7}
-          className="mt-2 w-full resize-y rounded-xl border border-zinc-300 bg-transparent p-4 leading-7 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:opacity-70 dark:border-zinc-700 dark:focus:ring-orange-950"
-        />
-        {interimText && <p aria-live="polite" className="mt-2 text-sm text-zinc-500">인식 중: {interimText}</p>}
-      </section>
-
-      <div className="mt-5 flex justify-end">
-        <button
-          type="button"
-          onClick={moveToNextQuestion}
-          disabled={listening || finishing}
-          className="rounded-xl bg-zinc-900 px-6 py-3 font-semibold text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
-        >
-          {currentIndex === sessionQuestions.length - 1 ? "면접 마치기" : "다음 질문"}
-        </button>
       </div>
     </main>
   );
