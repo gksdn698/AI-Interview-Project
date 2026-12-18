@@ -100,18 +100,18 @@ export default function InterviewerAvatar({
       <path
         d={
           variant === "dog"
-            ? "M38 79c4-12 14-18 26-18s22 6 26 18l3 29c1 10-6 15-14 12-6-2-10-7-15-7s-9 5-15 7c-8 3-15-2-14-12Z"
-            : "M37 79c4-12 15-18 27-18s23 6 27 18l3 29c1 10-6 15-14 12-7-2-11-7-16-7s-9 5-16 7c-8 3-15-2-14-12Z"
+            ? "M39 81c4-12 13-17 25-17s21 5 25 17c5 12 4 25 1 33-2 6-7 9-12 8-6-1-10-7-14-7s-8 6-14 7c-5 1-10-2-12-8-3-8-4-21 1-33Z"
+            : "M37 81c4-12 15-17 27-17s23 5 27 17c5 12 4 25 1 33-2 6-7 9-13 8-6-1-10-7-15-7s-8 6-15 7c-6 1-11-2-13-8-3-8-4-21 1-33Z"
         }
         fill={appearance.fur}
         stroke={appearance.outline}
         strokeLinejoin="round"
         strokeWidth={outlineWidth}
       />
-      <ellipse cx="64" cy="91" rx="13" ry="17" fill={appearance.muzzle} />
-      <path d="M52 111c0 7 3 10 8 10M76 111c0 7-3 10-8 10" fill="none" stroke={appearance.outline} strokeLinecap="round" strokeWidth="3" />
-      <ellipse cx="43" cy="88" rx="8" ry="7" fill={appearance.fur} stroke={appearance.outline} strokeWidth="3" />
-      <ellipse cx="85" cy="88" rx="8" ry="7" fill={appearance.fur} stroke={appearance.outline} strokeWidth="3" />
+      <ellipse cx="64" cy="99" rx="11" ry="14" fill={appearance.muzzle} />
+      <path d="M50 112c1 5 4 8 8 8M78 112c-1 5-4 8-8 8" fill="none" stroke={appearance.outline} strokeLinecap="round" strokeWidth="3" />
+      <ellipse cx="41" cy="95" rx="8" ry="7" fill={appearance.fur} stroke={appearance.outline} strokeWidth="3" />
+      <ellipse cx="87" cy="95" rx="8" ry="7" fill={appearance.fur} stroke={appearance.outline} strokeWidth="3" />
 
       {variant === "hamster" && (
         <g>
@@ -158,6 +158,7 @@ export default function InterviewerAvatar({
         </g>
       )}
 
+      <g transform="translate(0 -4)">
       <path
         d={
           variant === "cat"
@@ -237,6 +238,7 @@ export default function InterviewerAvatar({
           strokeWidth="2.5"
         />
       )}
+      </g>
     </svg>
   );
 }
