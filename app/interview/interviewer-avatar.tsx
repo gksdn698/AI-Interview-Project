@@ -14,69 +14,49 @@ const appearances: Record<
     furShade: string;
     innerEar: string;
     muzzle: string;
-    jacket: string;
-    jacketShade: string;
-    shirt: string;
-    tie: string;
     cheek: string;
     outline: string;
   }
 > = {
   hamster: {
-    backdrop: "#F4E7C8",
-    fur: "#F6E2B8",
+    backdrop: "#F6EACD",
+    fur: "#F5DFAF",
     furShade: "#C99B5E",
     innerEar: "#E99A9B",
-    muzzle: "#FFF4DD",
-    jacket: "#708774",
-    jacketShade: "#4D6657",
-    shirt: "#FFF9EC",
-    tie: "#D98B55",
-    cheek: "#E88791",
+    muzzle: "#FFF3DA",
+    cheek: "#EB8F98",
     outline: "#58463F",
   },
   cat: {
-    backdrop: "#E3EAF1",
-    fur: "#F8F5F0",
-    furShade: "#8794A5",
-    innerEar: "#E99C9C",
+    backdrop: "#E7EDF3",
+    fur: "#F7F4EE",
+    furShade: "#909BAA",
+    innerEar: "#E99BA1",
     muzzle: "#FFFFFF",
-    jacket: "#71879A",
-    jacketShade: "#506779",
-    shirt: "#FFF9F0",
-    tie: "#D98B70",
-    cheek: "#E88D9A",
-    outline: "#4B4548",
+    cheek: "#EA929D",
+    outline: "#514B4D",
   },
   dog: {
-    backdrop: "#F4E2C8",
-    fur: "#E8B875",
+    backdrop: "#F7E8D0",
+    fur: "#DDA56D",
     furShade: "#A86F4B",
     innerEar: "#C77D75",
     muzzle: "#FFF0D7",
-    jacket: "#77866B",
-    jacketShade: "#52634D",
-    shirt: "#FFF8E9",
-    tie: "#C98254",
-    cheek: "#E88B87",
-    outline: "#58453D",
+    cheek: "#E98E88",
+    outline: "#59463E",
   },
   rabbit: {
-    backdrop: "#F0E2E9",
-    fur: "#FFF6F0",
-    furShade: "#DABCB8",
+    backdrop: "#F4E7EC",
+    fur: "#FFF7F1",
+    furShade: "#E2C7C4",
     innerEar: "#E99AA6",
     muzzle: "#FFFFFF",
-    jacket: "#8A7890",
-    jacketShade: "#65566E",
-    shirt: "#FFF9F1",
-    tie: "#D88B82",
-    cheek: "#E9899B",
-    outline: "#55464A",
+    cheek: "#E98FA0",
+    outline: "#594A4D",
   },
 };
 
-const strokeWidth = 4;
+const outlineWidth = 3.5;
 
 export default function InterviewerAvatar({
   speaking,
@@ -95,120 +75,128 @@ export default function InterviewerAvatar({
       <circle cx="64" cy="64" r="64" fill={appearance.backdrop} />
       <circle cx="64" cy="64" r="55" fill="none" stroke="#FFFFFF" strokeOpacity="0.62" strokeWidth="2" />
 
+      {variant === "cat" && (
+        <path
+          d="M88 96c14 7 24-2 21-11-2-7-9-7-11-1"
+          fill="none"
+          stroke={appearance.outline}
+          strokeLinecap="round"
+          strokeWidth="5"
+        />
+      )}
+      {variant === "dog" && (
+        <path
+          d="M88 93c14 1 18-7 13-12-4-4-9-1-8 4"
+          fill="none"
+          stroke={appearance.outline}
+          strokeLinecap="round"
+          strokeWidth="5"
+        />
+      )}
+      {variant === "rabbit" && (
+        <circle cx="93" cy="98" r="8" fill={appearance.fur} stroke={appearance.outline} strokeWidth={outlineWidth} />
+      )}
+
       <path
-        d="M17 128c2-24 19-39 47-39s45 15 47 39H17Z"
-        fill={appearance.jacket}
+        d={
+          variant === "dog"
+            ? "M38 79c4-12 14-18 26-18s22 6 26 18l3 29c1 10-6 15-14 12-6-2-10-7-15-7s-9 5-15 7c-8 3-15-2-14-12Z"
+            : "M37 79c4-12 15-18 27-18s23 6 27 18l3 29c1 10-6 15-14 12-7-2-11-7-16-7s-9 5-16 7c-8 3-15-2-14-12Z"
+        }
+        fill={appearance.fur}
         stroke={appearance.outline}
         strokeLinejoin="round"
-        strokeWidth={strokeWidth}
+        strokeWidth={outlineWidth}
       />
-      <path
-        d="m48 92 16 15 16-15-8-7H56l-8 7Z"
-        fill={appearance.shirt}
-        stroke={appearance.outline}
-        strokeLinejoin="round"
-        strokeWidth="2.5"
-      />
-      <path
-        d="m60 91 4 5 4-5-2-3h-4l-2 3Zm2 5h4l3 17-5 5-5-5 3-17Z"
-        fill={appearance.tie}
-        stroke={appearance.outline}
-        strokeLinejoin="round"
-        strokeWidth="2"
-      />
+      <ellipse cx="64" cy="91" rx="13" ry="17" fill={appearance.muzzle} />
+      <path d="M52 111c0 7 3 10 8 10M76 111c0 7-3 10-8 10" fill="none" stroke={appearance.outline} strokeLinecap="round" strokeWidth="3" />
+      <ellipse cx="43" cy="88" rx="8" ry="7" fill={appearance.fur} stroke={appearance.outline} strokeWidth="3" />
+      <ellipse cx="85" cy="88" rx="8" ry="7" fill={appearance.fur} stroke={appearance.outline} strokeWidth="3" />
 
       {variant === "hamster" && (
-        <g stroke={appearance.outline} strokeLinejoin="round" strokeWidth={strokeWidth}>
-          <ellipse cx="42" cy="39" rx="11" ry="12" fill={appearance.fur} />
-          <ellipse cx="86" cy="39" rx="11" ry="12" fill={appearance.fur} />
-          <ellipse cx="42" cy="40" rx="5" ry="6" fill={appearance.innerEar} stroke="none" />
-          <ellipse cx="86" cy="40" rx="5" ry="6" fill={appearance.innerEar} stroke="none" />
+        <g>
+          <circle cx="43" cy="39" r="11" fill={appearance.fur} stroke={appearance.outline} strokeWidth={outlineWidth} />
+          <circle cx="85" cy="39" r="11" fill={appearance.fur} stroke={appearance.outline} strokeWidth={outlineWidth} />
+          <circle cx="43" cy="39" r="5" fill={appearance.innerEar} />
+          <circle cx="85" cy="39" r="5" fill={appearance.innerEar} />
         </g>
       )}
       {variant === "cat" && (
-        <g stroke={appearance.outline} strokeLinejoin="round" strokeWidth={strokeWidth}>
-          <path d="M33 49 30 19l27 17 7-4 7 4 27-17-3 30Z" fill={appearance.furShade} />
-          <path d="m37 39-2-12 15 10ZM91 39l2-12-15 10Z" fill={appearance.innerEar} stroke="none" />
+        <g>
+          <path
+            d="M32 54 28 20c0-3 2-4 5-2l27 20 8-1 28-19c3-2 5 0 4 3l-5 35Z"
+            fill={appearance.furShade}
+            stroke={appearance.outline}
+            strokeLinejoin="round"
+            strokeWidth={outlineWidth}
+          />
+          <path d="m36 39-2-12 16 12ZM91 39l2-12-16 12Z" fill={appearance.innerEar} />
         </g>
       )}
       {variant === "dog" && (
-        <g stroke={appearance.outline} strokeLinejoin="round" strokeWidth={strokeWidth}>
-          <path d="M37 37c-16-10-25 1-22 22 2 15 10 23 22 17l8-21Z" fill={appearance.furShade} />
-          <path d="M91 37c16-10 25 1 22 22-2 15-10 23-22 17l-8-21Z" fill={appearance.furShade} />
+        <g>
+          <path
+            d="M38 40c-14-12-25-4-24 13 0 17 8 27 20 23l12-22ZM90 40c14-12 25-4 24 13 0 17-8 27-20 23L82 54Z"
+            fill={appearance.furShade}
+            stroke={appearance.outline}
+            strokeLinejoin="round"
+            strokeWidth={outlineWidth}
+          />
+          <path d="M31 49c-2-7 0-12 5-15M97 49c2-7 0-12-5-15" fill="none" stroke={appearance.innerEar} strokeLinecap="round" strokeWidth="3" />
         </g>
       )}
       {variant === "rabbit" && (
-        <g stroke={appearance.outline} strokeLinejoin="round" strokeWidth={strokeWidth}>
-          <path d="M47 48C31 33 33 4 43 5c12 1 17 28 17 43Z" fill={appearance.fur} />
-          <path d="M75 47c-2-21 7-43 18-40 12 3 6 32-9 47Z" fill={appearance.fur} />
-          <path d="M44 35c-5-10-5-19-2-20 5-1 9 10 10 19ZM81 38c2-12 7-21 11-19 4 2 0 13-6 22Z" fill={appearance.innerEar} stroke="none" />
+        <g>
+          <path
+            d="M47 51C30 35 33 5 44 5c12 0 17 28 17 46ZM73 50c-2-25 8-45 19-41 12 4 5 34-10 49Z"
+            fill={appearance.fur}
+            stroke={appearance.outline}
+            strokeLinejoin="round"
+            strokeWidth={outlineWidth}
+          />
+          <path d="M44 36c-5-10-5-20-2-20 5-1 10 11 11 21ZM80 38c2-12 7-21 11-19 4 2 0 14-6 23Z" fill={appearance.innerEar} />
         </g>
       )}
 
       <path
         d={
           variant === "cat"
-            ? "M29 56c0-19 14-30 35-30s35 11 35 30v9c0 19-14 31-35 31S29 84 29 65v-9Z"
+            ? "M30 54 29 44 51 35c8-3 18-3 26 0l22 9-1 10c4 21-10 35-34 35S26 75 30 54Z"
             : variant === "dog"
-              ? "M29 57c0-20 14-31 35-31s35 11 35 31c0 22-14 36-35 36S29 79 29 57Z"
+              ? "M31 53c-4-16 9-28 25-28 4-7 13-8 17-2 16-2 27 11 24 27 5 20-10 34-33 34S26 73 31 53Z"
               : variant === "rabbit"
-                ? "M31 60c0-20 13-31 33-31s33 11 33 31c0 21-13 34-33 34S31 81 31 60Z"
-                : "M29 58c0-21 14-32 35-32s35 11 35 32c0 21-14 35-35 35S29 79 29 58Z"
+                ? "M31 58c0-19 13-31 33-31s33 12 33 31c0 20-13 33-33 33S31 78 31 58Z"
+                : "M31 56c0-19 13-30 33-30s33 11 33 30c8 7 7 20-1 27-7 7-17 10-32 10s-25-3-32-10c-8-7-9-20-1-27Z"
         }
         fill={appearance.fur}
         stroke={appearance.outline}
         strokeLinejoin="round"
-        strokeWidth={strokeWidth}
+        strokeWidth={outlineWidth}
       />
 
-      {variant === "hamster" && (
-        <path
-          d="M52 33c3-5 8-6 12-1 4-5 9-4 12 1-2 6-8 7-12 4-4 3-10 2-12-4Z"
-          fill={appearance.furShade}
-        />
-      )}
-      {variant === "cat" && (
-        <path d="M66 31c12 0 23 3 29 11-8-3-15-4-22-3-8-3-15-3-23 0 3-5 9-8 16-8Z" fill={appearance.furShade} />
-      )}
       {variant === "dog" && (
-        <path d="M58 31c4-5 9-4 11 1 4-3 8-1 8 4-4 5-9 4-12 1-4 3-9 2-11-2 0-2 1-3 4-4Z" fill={appearance.furShade} />
-      )}
-      {variant === "cat" && (
-        <>
-          <path d="M24 64 12 60M25 72 12 73M104 64l12-4M103 72l13 1" stroke={appearance.outline} strokeLinecap="round" strokeWidth="2.5" />
-          <path d="M43 69c-8-3-13-2-18 1M85 69c8-3 13-2 18 1" fill="none" stroke={appearance.furShade} strokeLinecap="round" strokeWidth="3" />
-        </>
-      )}
-
-      {variant === "dog" && (
-        <g>
-          <ellipse cx="64" cy="67" rx="18" ry="12" fill={appearance.muzzle} />
-          <circle cx="47" cy="69" r="1.8" fill={appearance.furShade} />
-          <circle cx="52" cy="72" r="1.5" fill={appearance.furShade} />
-          <circle cx="81" cy="69" r="1.8" fill={appearance.furShade} />
-          <circle cx="76" cy="72" r="1.5" fill={appearance.furShade} />
-        </g>
+        <path d="M51 32c3-6 10-7 13-2 5-5 11-3 12 2-3 6-10 7-13 3-4 4-10 3-12-3Z" fill={appearance.furShade} />
       )}
       {variant === "hamster" && (
         <g fill={appearance.muzzle}>
-          <ellipse cx="48" cy="68" rx="11" ry="9" />
-          <ellipse cx="80" cy="68" rx="11" ry="9" />
-          <ellipse cx="64" cy="67" rx="9" ry="7" />
+          <ellipse cx="43" cy="67" rx="12" ry="10" />
+          <ellipse cx="85" cy="67" rx="12" ry="10" />
+          <ellipse cx="64" cy="67" rx="10" ry="8" />
         </g>
       )}
       {variant === "cat" && (
-        <path d="M43 69c2-7 9-10 21-7 12-3 19 0 21 7-4 10-13 14-21 14s-17-4-21-14Z" fill={appearance.muzzle} />
+        <g fill={appearance.muzzle}>
+          <ellipse cx="51" cy="68" rx="12" ry="10" />
+          <ellipse cx="77" cy="68" rx="12" ry="10" />
+        </g>
       )}
-      {variant === "rabbit" && (
-        <ellipse cx="64" cy="68" rx="12" ry="8" fill={appearance.muzzle} />
-      )}
+      {variant === "dog" && <ellipse cx="64" cy="67" rx="18" ry="13" fill={appearance.muzzle} />}
+      {variant === "rabbit" && <ellipse cx="64" cy="67" rx="10" ry="7" fill={appearance.muzzle} />}
 
-      <ellipse cx="44" cy="68" rx="6" ry="3.5" fill={appearance.cheek} opacity="0.72" />
-      <ellipse cx="84" cy="68" rx="6" ry="3.5" fill={appearance.cheek} opacity="0.72" />
+      <ellipse cx="43" cy="67" rx="6.5" ry="4" fill={appearance.cheek} opacity="0.76" />
+      <ellipse cx="85" cy="67" rx="6.5" ry="4" fill={appearance.cheek} opacity="0.76" />
       <circle cx="51" cy="55" r="3.3" fill={appearance.outline} />
       <circle cx="77" cy="55" r="3.3" fill={appearance.outline} />
-      <circle cx="52" cy="54" r="0.9" fill="#FFFFFF" />
-      <circle cx="78" cy="54" r="0.9" fill="#FFFFFF" />
 
       {variant === "dog" ? (
         <ellipse cx="64" cy="64" rx="5" ry="3.5" fill={appearance.outline} />
@@ -216,6 +204,17 @@ export default function InterviewerAvatar({
         <path d="M61 63c1-3 5-3 6 0l-3 3-3-3Z" fill={appearance.innerEar} />
       ) : (
         <ellipse cx="64" cy="64" rx="2.7" ry="2" fill={appearance.innerEar} />
+      )}
+      {variant === "cat" && (
+        <path d="M24 64 13 61M24 71 13 72M104 64l11-3M104 71l11 1" stroke={appearance.outline} strokeLinecap="round" strokeWidth="2.5" />
+      )}
+      {variant === "dog" && (
+        <g fill={appearance.furShade}>
+          <circle cx="46" cy="70" r="1.7" />
+          <circle cx="51" cy="73" r="1.5" />
+          <circle cx="82" cy="70" r="1.7" />
+          <circle cx="77" cy="73" r="1.5" />
+        </g>
       )}
 
       {speaking ? (

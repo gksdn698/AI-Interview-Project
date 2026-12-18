@@ -410,18 +410,18 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
                 />
                 {interviewerStatus}
               </p>
-              <div className="mt-5 flex justify-center -space-x-8 sm:-space-x-4">
+              <div className="mt-5 flex justify-center -space-x-11 sm:-space-x-4">
                 {pressurePanelMembers.map((member, index) => {
                   const asksCurrentQuestion = index === activePanelIndex;
                   return (
                     <div
                       key={member.title}
-                      className={`relative w-28 shrink-0 text-center transition-transform sm:w-36 ${
-                        asksCurrentQuestion ? "z-20 scale-105" : "z-0"
+                      className={`relative w-[120px] shrink-0 text-center transition-transform sm:w-[152px] ${
+                        asksCurrentQuestion ? "z-20 scale-[1.02]" : "z-0"
                       }`}
                     >
                       <div
-                        className={`mx-auto h-28 w-28 rounded-full border-[3px] bg-white/90 p-1.5 shadow-lg sm:h-36 sm:w-36 ${
+                        className={`mx-auto h-[120px] w-[120px] rounded-full border-[3px] bg-white/90 p-1.5 shadow-lg sm:h-[152px] sm:w-[152px] ${
                           asksCurrentQuestion ? "border-orange-300" : "border-white/50"
                         } ${
                           listening ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#1f2d3d]" : ""
@@ -449,7 +449,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
           ) : (
             <div className="flex items-center gap-5 rounded-2xl bg-[#f5f1ea] p-4 dark:bg-zinc-800">
               <div
-                className={`h-24 w-24 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 sm:h-28 sm:w-28 ${
+                className={`h-28 w-28 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 sm:h-32 sm:w-32 ${
                   listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-800" : ""
                 }`}
               >
