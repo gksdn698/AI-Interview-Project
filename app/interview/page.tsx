@@ -28,7 +28,7 @@ function SelectionMessage({ children }: { children: React.ReactNode }) {
 async function InterviewContent({
   searchParams,
 }: Pick<PageProps<"/interview">, "searchParams">) {
-  const { role, type, mode } = await searchParams;
+  const { role, type, mode, session } = await searchParams;
 
   const interviewMode: InterviewMode | undefined =
     mode === undefined ? "standard" : isInterviewMode(mode) ? mode : undefined;
@@ -42,7 +42,15 @@ async function InterviewContent({
     return <SelectionMessage>선택한 조건에 맞는 질문이 아직 준비되지 않았어요.</SelectionMessage>;
   }
 
-  return <InterviewSession role={role} type={type} mode={interviewMode} questions={questions} />;
+  return (
+    <InterviewSession
+      key={typeof session === "string" ? session : undefined}
+      role={role}
+      type={type}
+      mode={interviewMode}
+      questions={questions}
+    />
+  );
 }
 
 export default function InterviewPage({ searchParams }: PageProps<"/interview">) {

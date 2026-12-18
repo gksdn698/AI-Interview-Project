@@ -36,7 +36,12 @@ export default function InterviewStartForm() {
       return;
     }
 
-    const params = new URLSearchParams({ role, type, mode });
+    const params = new URLSearchParams({
+      role,
+      type,
+      mode,
+      session: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    });
     if (mode === "standard") {
       router.push(`/interview?${params.toString()}`);
       return;
