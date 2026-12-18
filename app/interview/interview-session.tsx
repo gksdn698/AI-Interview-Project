@@ -361,7 +361,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
               listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-950" : ""
             }`}
           >
-            <InterviewerAvatar />
+            <InterviewerAvatar speaking={speakingQuestion} listening={listening} />
           </div>
           <div className="min-w-0">
             <p className="font-bold">면접관</p>
@@ -373,7 +373,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 shrink-0 rounded-full ${
-                  listening ? "animate-pulse bg-orange-500" : "bg-emerald-500"
+                  listening ? "interviewer-status-active bg-orange-500" : "bg-emerald-500"
                 }`}
               />
               {interviewerStatus}
