@@ -157,23 +157,29 @@ export async function requestGeminiJson(request: GeminiJsonRequest): Promise<Gem
   if (!apiKey) return { ok: false, code: "missing_key" };
 
   let primaryResult = await requestGeminiModel(request, apiKey, PRIMARY_GEMINI_MODEL);
-  if (primaryResult.ok || !isRetryable(primaryResult)) return primaryResult;
+  if (primaryResult.ok) return primaryResult;
+  if (primaryResult.code !== "rate_limited" && !isRetryable(primaryResult)) return primaryResult;
 
-  for (const [index, delayMs] of RETRY_DELAYS_MS.entries()) {
-    console.warn("[Gemini] retrying transient failure", {
-      model: PRIMARY_GEMINI_MODEL,
-      retry: index + 1,
-      delayMs,
-      code: primaryResult.code,
-    });
-    await wait(delayMs);
-    primaryResult = await requestGeminiModel(request, apiKey, PRIMARY_GEMINI_MODEL);
-    if (primaryResult.ok || !isRetryable(primaryResult)) return primaryResult;
+  if (isRetryable(primaryResult)) {
+    for (const [index, delayMs] of RETRY_DELAYS_MS.entries()) {
+      console.warn("[Gemini] retrying transient failure", {
+        model: PRIMARY_GEMINI_MODEL,
+        retry: index + 1,
+        delayMs,
+        code: primaryResult.code,
+      });
+      await wait(delayMs);
+      primaryResult = await requestGeminiModel(request, apiKey, PRIMARY_GEMINI_MODEL);
+      if (primaryResult.ok) return primaryResult;
+      if (primaryResult.code === "rate_limited") break;
+      if (!isRetryable(primaryResult)) return primaryResult;
+    }
   }
 
-  console.warn("[Gemini] primary retries exhausted; trying fallback model", {
+  console.warn("[Gemini] primary model unavailable; trying fallback model", {
     primaryModel: PRIMARY_GEMINI_MODEL,
     fallbackModel: FALLBACK_GEMINI_MODEL,
+    code: primaryResult.code,
   });
   const fallbackResult = await requestGeminiModel(request, apiKey, FALLBACK_GEMINI_MODEL);
   if (fallbackResult.ok) return fallbackResult;
