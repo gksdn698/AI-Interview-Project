@@ -6,6 +6,12 @@ type InterviewerAvatarProps = {
   variant?: InterviewerVariant;
 };
 
+export const PRESSURE_PANEL_MEMBERS = [
+  { title: "실무 면접관", variant: "cat" },
+  { title: "팀 리드", variant: "dog" },
+  { title: "인사 담당자", variant: "rabbit" },
+] as const;
+
 const appearances: Record<
   InterviewerVariant,
   {

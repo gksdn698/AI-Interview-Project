@@ -15,7 +15,7 @@ import {
 } from "@/lib/questions";
 import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
 import { isPressureQuestionSet } from "@/lib/pressure-questions";
-import InterviewerAvatar from "./interviewer-avatar";
+import InterviewerAvatar, { PRESSURE_PANEL_MEMBERS } from "./interviewer-avatar";
 import InterviewReport from "./interview-report";
 
 type InterviewSessionProps = {
@@ -62,12 +62,6 @@ function formatTime(seconds: number) {
 function combineAnswer(prefix: string, recognized: string) {
   return [prefix.trim(), recognized.trim()].filter(Boolean).join(" ");
 }
-
-const pressurePanelMembers = [
-  { title: "실무 면접관", variant: "cat" },
-  { title: "팀 리드", variant: "dog" },
-  { title: "인사 담당자", variant: "rabbit" },
-] as const;
 
 export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
   const support = useSyncExternalStore(subscribeToSupport, getClientSupport, getServerSupport);
@@ -123,7 +117,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   const question = sessionQuestions[currentIndex];
   const canUseSpeech = support?.supported === true && support.secureContext;
-  const activePanelIndex = currentIndex % pressurePanelMembers.length;
+  const activePanelIndex = currentIndex % PRESSURE_PANEL_MEMBERS.length;
   const interviewerStatus =
     mode === "pressure"
       ? listening
@@ -411,7 +405,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
                 {interviewerStatus}
               </p>
               <div className="mt-5 flex justify-center -space-x-11 sm:-space-x-4">
-                {pressurePanelMembers.map((member, index) => {
+                {PRESSURE_PANEL_MEMBERS.map((member, index) => {
                   const asksCurrentQuestion = index === activePanelIndex;
                   return (
                     <div

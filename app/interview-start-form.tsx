@@ -19,9 +19,13 @@ import {
 const selectClass =
   "mt-2 w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-orange-950";
 
-export default function InterviewStartForm() {
+type InterviewStartFormProps = {
+  mode: InterviewMode;
+  onModeChange: (mode: InterviewMode) => void;
+};
+
+export default function InterviewStartForm({ mode, onModeChange }: InterviewStartFormProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<InterviewMode>("standard");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   function startInterview(event: FormEvent<HTMLFormElement>) {
@@ -91,7 +95,7 @@ export default function InterviewStartForm() {
           id="mode"
           value={mode}
           onChange={(event) => {
-            if (isInterviewMode(event.target.value)) setMode(event.target.value);
+            if (isInterviewMode(event.target.value)) onModeChange(event.target.value);
           }}
           className={selectClass}
         >
