@@ -28,22 +28,61 @@ export function speedLabel(spm: number | null): "느림" | "적당" | "빠름" |
   return "적당";
 }
 
-export const FILLER_WORDS = ["음", "어", "그게", "약간", "그니까", "그러니까", "그냥"] as const;
+export const FILLER_WORDS = [
+  "음",
+  "어",
+  "그",
+  "뭐",
+  "좀",
+  "그게",
+  "약간",
+  "그냥",
+  "그니까",
+  "그러니까",
+  "뭐랄까",
+  "아무튼",
+] as const;
 export const REPEATED_WORD_LABEL = "반복어" as const;
 
-export type FillerCounts = Record<(typeof FILLER_WORDS)[number] | typeof REPEATED_WORD_LABEL, number>;
+export type FillerWord = (typeof FILLER_WORDS)[number];
+export type FillerCounts = Record<FillerWord | typeof REPEATED_WORD_LABEL, number>;
+
+const FILLER_SET: ReadonlySet<string> = new Set(FILLER_WORDS);
+
+/**
+ * "그"는 "그 프로젝트에서"처럼 지시어로 더 자주 쓰여서, 추임새로 볼 수 있는 경우에만 센다.
+ * - 바로 뒤에 쉼표·말줄임표·마침표가 오거나 답변의 끝일 때 ("그, 저는…")
+ * - 다른 추임새와 붙어 있을 때 ("그 음", "음 그", "그 그")
+ */
+const PAUSE_AFTER = /^[^가-힣]*[,.…!?~]/;
 
 /** 답변에서 등록한 말버릇 후보와 바로 이어지는 같은 단어의 반복 횟수를 센다. */
 export function countFillerWords(text: string): FillerCounts {
   const counts = Object.fromEntries(
     [...FILLER_WORDS, REPEATED_WORD_LABEL].map((word) => [word, 0]),
   ) as FillerCounts;
-  const words = text.match(/[가-힣]+/g) ?? [];
+  const tokens = [...text.matchAll(/[가-힣]+/g)].map((match) => ({
+    word: match[0],
+    end: (match.index ?? 0) + match[0].length,
+  }));
 
-  for (let index = 0; index < words.length; index += 1) {
-    const word = words[index];
-    if (word in counts) counts[word as keyof FillerCounts] += 1;
-    if (index > 0 && word === words[index - 1]) counts[REPEATED_WORD_LABEL] += 1;
+  for (let index = 0; index < tokens.length; index += 1) {
+    const { word, end } = tokens[index];
+    const previous = tokens[index - 1]?.word;
+    const next = tokens[index + 1]?.word;
+
+    if (word === "그") {
+      const pauseAfter = next === undefined || PAUSE_AFTER.test(text.slice(end));
+      const besideFiller =
+        (next !== undefined && FILLER_SET.has(next)) ||
+        (previous !== undefined && FILLER_SET.has(previous));
+      if (pauseAfter || besideFiller) counts["그"] += 1;
+    } else if (FILLER_SET.has(word)) {
+      counts[word as FillerWord] += 1;
+    }
+
+    // 추임새끼리의 반복("음 음")은 이미 추임새로 셌으므로 반복어로 다시 세지 않는다.
+    if (previous === word && !FILLER_SET.has(word)) counts[REPEATED_WORD_LABEL] += 1;
   }
 
   return counts;
