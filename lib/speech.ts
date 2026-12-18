@@ -5,6 +5,12 @@
 //   끝나 버리면(모바일에서 자주 일어남) 자동으로 다시 켜서 이어 받아 적습니다.
 // - 답변 시간은 버튼을 누른 시각 기준으로 잽니다. 엔진이 말소리를 감지한 시각과는 다를 수 있습니다.
 
+import {
+  splitTranscriptSegments,
+  updateTranscriptSegments,
+  type TranscriptSegment,
+} from "./speech-transcript.ts";
+
 /* ---------- 타입 (TypeScript 기본 DOM 타입에 SpeechRecognition이 없어서 직접 선언) ---------- */
 
 export type LocalAvailability = "available" | "downloadable" | "downloading" | "unavailable";
@@ -131,6 +137,7 @@ export function createRecorder(opts: RecorderOptions = {}): Recorder {
   let active = false; // 사용자가 "답변 끝"을 누르기 전까지 true
   let committed = ""; // 이전 세션(재시작 전)에서 확정된 글자
   let sessionFinal = ""; // 현재 세션에서 확정된 글자
+  let sessionSegments: TranscriptSegment[] = [];
   let startedAt = 0;
   let stoppedAt = 0;
   let restarts = 0;
@@ -144,7 +151,7 @@ export function createRecorder(opts: RecorderOptions = {}): Recorder {
     const r = new Ctor();
     r.lang = lang;
     r.continuous = true;
-    r.interimResults = true;
+    r.interimResults = false;
     r.maxAlternatives = 1;
     if (opts.processLocally && "processLocally" in r) r.processLocally = true;
 
@@ -152,17 +159,15 @@ export function createRecorder(opts: RecorderOptions = {}): Recorder {
     r.onspeechstart = () => log("speechstart");
     r.onspeechend = () => log("speechend");
     r.onresult = (e) => {
-      // 결과 목록 전체에서 다시 만들기: 일부 안드로이드 크롬에서 같은 결과가 반복되어 오는 문제 대비
-      let fin = "";
-      let interim = "";
-      for (let i = 0; i < e.results.length; i++) {
-        const t = e.results[i][0]?.transcript ?? "";
-        if (e.results[i].isFinal) fin += t + " ";
-        else interim += t;
-      }
-      sessionFinal = fin.trim();
-      log("result", `final=${JSON.stringify(sessionFinal)} interim=${JSON.stringify(interim)}`);
-      opts.onText?.(fullFinal(), interim.trim());
+      const results = Array.from({ length: e.results.length }, (_, index) => ({
+        transcript: e.results[index][0]?.transcript ?? "",
+        isFinal: e.results[index].isFinal,
+      }));
+      sessionSegments = updateTranscriptSegments(sessionSegments, results, e.resultIndex);
+      const { finalText, interimText } = splitTranscriptSegments(sessionSegments);
+      sessionFinal = finalText;
+      log("result", `final=${JSON.stringify(finalText)} interim=${JSON.stringify(interimText)}`);
+      opts.onText?.(fullFinal(), interimText);
     };
     r.onerror = (e) => {
       log("error", e.error);
@@ -175,6 +180,7 @@ export function createRecorder(opts: RecorderOptions = {}): Recorder {
       log("end");
       committed = fullFinal();
       sessionFinal = "";
+      sessionSegments = [];
       if (active) {
         restarts++;
         log("restart", String(restarts));
@@ -201,6 +207,7 @@ export function createRecorder(opts: RecorderOptions = {}): Recorder {
       }
       committed = "";
       sessionFinal = "";
+      sessionSegments = [];
       restarts = 0;
       error = null;
       active = true;

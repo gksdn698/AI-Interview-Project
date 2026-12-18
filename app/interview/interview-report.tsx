@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { countFillerWords, countSyllables, FILLER_WORDS, speedLabel, syllablesPerMinute } from "@/lib/analysis";
+import { countFillerWords, countSyllables, speedLabel, syllablesPerMinute } from "@/lib/analysis";
 import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback";
 import { isFeedbackResponse } from "@/lib/feedback";
 import type { InterviewMode, InterviewQuestion, InterviewRole, InterviewType } from "@/lib/questions";
@@ -48,33 +48,27 @@ export default function InterviewReport({
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [practiceSaveStatus, setPracticeSaveStatus] = useState<PracticeSaveStatus>("idle");
   const [practiceSaveError, setPracticeSaveError] = useState<string | null>(null);
+  const [feedbackSaveError, setFeedbackSaveError] = useState<string | null>(null);
   const saveStarted = useRef(false);
-  const practiceRecordPayload = useMemo(
-    () =>
-      buildPracticeRecordPayload({
-        role,
-        type,
-        mode,
-        questions,
-        answers,
-        answerModes,
-        speechDurations,
-      }),
-    [answerModes, answers, mode, questions, role, speechDurations, type],
-  );
+  const savedSessionId = useRef<string | null>(null);
+  const feedbackRef = useRef<FeedbackResponse | null>(null);
 
-  const requestItems = questions.flatMap((question, index) => {
-    const answer = answers[index]?.trim() ?? "";
-    if (!answer) return [];
-    return [
-      {
-        questionId: question.id,
-        question: question.text,
-        answer,
-        speechDurationSec: speechDurations[index] ?? 0,
-      },
-    ];
-  });
+  const requestItems = useMemo(
+    () =>
+      questions.flatMap((question, index) => {
+        const answer = answers[index]?.trim() ?? "";
+        if (!answer) return [];
+        return [
+          {
+            questionId: question.id,
+            question: question.text,
+            answer,
+            speechDurationSec: speechDurations[index] ?? 0,
+          },
+        ];
+      }),
+    [answers, questions, speechDurations],
+  );
   const requestCharacterCount = requestItems.reduce(
     (total, item) => total + item.question.length + item.answer.length,
     0,
@@ -82,7 +76,45 @@ export default function InterviewReport({
   const requestTooLong =
     requestItems.some((item) => item.answer.length > 5000 || item.question.length > 500) ||
     requestCharacterCount > 20000;
-  const feedbackByQuestion = new Map(feedback?.items.map((item) => [item.questionId, item]) ?? []);
+  const feedbackByQuestion = useMemo(
+    () => new Map(feedback?.items.map((item) => [item.questionId, item]) ?? []),
+    [feedback],
+  );
+
+  const persistContent = useCallback(
+    async (sessionId: string, response: FeedbackResponse | null) => {
+      const supabase = getSupabase();
+      if (!supabase) throw new Error("연습 기록 기능을 사용할 수 없어요.");
+
+      const { error: summaryError } = await supabase
+        .from("practice_sessions")
+        .update({ ai_feedback_summary: response?.summary ?? null })
+        .eq("id", sessionId);
+      if (summaryError) throw summaryError;
+
+      const updates = questions.flatMap((question, index) => {
+        const answer = answers[index]?.trim() ?? "";
+        if (!answer) return [];
+        const itemFeedback =
+          response?.items.find((item) => item.questionId === question.id) ?? null;
+        return [
+          supabase
+            .from("practice_records")
+            .update({
+              question_text: question.text,
+              answer_text: answer,
+              feedback: itemFeedback,
+            })
+            .eq("session_id", sessionId)
+            .eq("question_order", index + 1),
+        ];
+      });
+      const results = await Promise.all(updates);
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw failed.error;
+    },
+    [answers, questions],
+  );
 
   const savePracticeRecord = useCallback(async () => {
     if (saveStarted.current) return;
@@ -90,16 +122,37 @@ export default function InterviewReport({
     setPracticeSaveStatus("saving");
     setPracticeSaveError(null);
 
-    const supabase = getSupabase();
-    if (!supabase) {
-      saveStarted.current = false;
-      setPracticeSaveError("저장 기능을 사용할 수 없어요. 환경 설정을 확인해 주세요.");
-      setPracticeSaveStatus("error");
-      return;
-    }
-
-    let sessionId: string | null = null;
     try {
+      if (account.status !== "ready" || (!account.practiceSync && !account.practiceContent)) {
+        saveStarted.current = false;
+        setPracticeSaveStatus("idle");
+        return;
+      }
+
+      const supabase = getSupabase();
+      if (!supabase) throw new Error("저장 기능을 사용할 수 없어요. 환경 설정을 확인해 주세요.");
+
+      if (savedSessionId.current) {
+        if (account.practiceContent) {
+          await persistContent(savedSessionId.current, feedbackRef.current);
+        }
+        setPracticeSaveStatus("saved");
+        return;
+      }
+
+      const practiceRecordPayload = buildPracticeRecordPayload({
+        role,
+        type,
+        mode,
+        questions,
+        answers,
+        answerModes,
+        speechDurations,
+        includeMetrics: account.practiceSync,
+        includeContent: account.practiceContent,
+        feedback: account.practiceContent ? feedbackRef.current : null,
+      });
+
       const { data, error } = await supabase
         .from("practice_sessions")
         .insert(practiceRecordPayload.session)
@@ -110,7 +163,8 @@ export default function InterviewReport({
         throw new Error("저장된 연습 기록을 확인하지 못했어요.");
       }
 
-      sessionId = data.id;
+      const sessionId = data.id;
+      savedSessionId.current = sessionId;
       if (practiceRecordPayload.records.length > 0) {
         const { error: recordsError } = await supabase.from("practice_records").insert(
           practiceRecordPayload.records.map((record) => ({
@@ -123,7 +177,7 @@ export default function InterviewReport({
             .from("practice_sessions")
             .delete()
             .eq("id", sessionId);
-          sessionId = null;
+          savedSessionId.current = null;
           if (cleanupError) {
             throw new Error(
               `문항별 기록을 저장하지 못했고 연습 요약을 정리하지 못했어요. 마이페이지에서 해당 기록을 삭제해 주세요. ${cleanupError.message}`,
@@ -133,6 +187,9 @@ export default function InterviewReport({
         }
       }
 
+      if (account.practiceContent) {
+        await persistContent(sessionId, feedbackRef.current);
+      }
       setPracticeSaveStatus("saved");
     } catch (error) {
       saveStarted.current = false;
@@ -141,10 +198,44 @@ export default function InterviewReport({
       );
       setPracticeSaveStatus("error");
     }
-  }, [practiceRecordPayload]);
+  }, [
+    account,
+    answerModes,
+    answers,
+    mode,
+    persistContent,
+    questions,
+    role,
+    speechDurations,
+    type,
+  ]);
+
+  async function retryFeedbackSave() {
+    if (
+      account.status !== "ready" ||
+      !account.practiceContent ||
+      !savedSessionId.current ||
+      !feedbackRef.current
+    ) {
+      return;
+    }
+    try {
+      await persistContent(savedSessionId.current, feedbackRef.current);
+      setFeedbackSaveError(null);
+    } catch (error) {
+      setFeedbackSaveError(
+        error instanceof Error
+          ? `마이페이지에 저장하지 못했어요: ${error.message}`
+          : "마이페이지에 저장하지 못했어요.",
+      );
+    }
+  }
 
   useEffect(() => {
-    if (account.status !== "ready" || !account.practiceSync) return;
+    if (
+      account.status !== "ready" ||
+      (!account.practiceSync && !account.practiceContent)
+    ) return;
     const timeoutId = window.setTimeout(() => {
       void savePracticeRecord();
     }, 0);
@@ -156,7 +247,7 @@ export default function InterviewReport({
       ? "checking"
       : account.status !== "ready"
         ? "unavailable"
-        : !account.practiceSync
+        : !account.practiceSync && !account.practiceContent
           ? "consent-required"
           : practiceSaveStatus === "idle"
             ? "checking"
@@ -197,7 +288,20 @@ export default function InterviewReport({
         return;
       }
 
+      feedbackRef.current = payload;
       setFeedback(payload);
+      setFeedbackSaveError(null);
+      if (account.status === "ready" && account.practiceContent && savedSessionId.current) {
+        try {
+          await persistContent(savedSessionId.current, payload);
+        } catch (error) {
+          setFeedbackSaveError(
+            error instanceof Error
+              ? `피드백은 만들었지만 마이페이지에 저장하지 못했어요: ${error.message}`
+              : "피드백은 만들었지만 마이페이지에 저장하지 못했어요.",
+          );
+        }
+      }
     } catch {
       setFeedbackError("피드백 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
     } finally {
@@ -221,7 +325,7 @@ export default function InterviewReport({
 
         <div className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm leading-6 text-orange-950 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-100">
           <p>
-            AI 피드백을 요청하면 질문과 답변 텍스트만 Gemini API로 전송됩니다. 오디오 파일은 보내지 않으며, 무료 등급에서는 Google의 데이터 처리 정책에 따라 입력과 출력이 제품 개선에 사용될 수 있습니다. take2는 음성이나 답변을 저장하지 않습니다.
+            AI 피드백을 요청하면 질문과 답변 텍스트가 Gemini API로 전송됩니다. 오디오는 전송·저장하지 않아요. 답변 텍스트와 AI 피드백은 마이페이지에서 별도로 동의한 경우에만 저장하며, 무료 등급에서는 Google의 데이터 처리 정책에 따라 입력과 출력이 제품 개선에 사용될 수 있습니다.
           </p>
           <button
             type="button"
@@ -244,11 +348,11 @@ export default function InterviewReport({
             <p role="status" className="text-zinc-500">연습 기록 설정을 확인하고 있어요…</p>
           )}
           {practiceSaveDisplayStatus === "saving" && (
-            <p role="status" className="text-zinc-500">답변 내용과 음성은 제외하고 분석 수치만 저장하고 있어요…</p>
+            <p role="status" className="text-zinc-500">연습 기록을 저장하고 있어요. 음성 파일은 저장하지 않습니다…</p>
           )}
           {practiceSaveDisplayStatus === "saved" && (
             <p role="status">
-              연습 기록을 저장했어요. 답변 내용과 음성은 저장하지 않습니다.{" "}
+              연습 기록을 저장했어요. 질문·답변·AI 피드백은 별도 동의한 경우에만 저장하며, 음성 파일은 저장하지 않습니다.{" "}
               <Link href="/mypage" className="font-semibold text-orange-700 underline dark:text-orange-300">
                 마이페이지에서 기록 보기
               </Link>
@@ -284,10 +388,26 @@ export default function InterviewReport({
           )}
         </section>
 
+        {feedbackSaveError && (
+          <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            {feedbackSaveError}
+            <button type="button" onClick={() => void retryFeedbackSave()} className="ml-2 font-semibold underline">
+              저장 다시 시도
+            </button>
+          </p>
+        )}
+
         {feedbackError && (
           <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
             {feedbackError}
           </p>
+        )}
+
+        {feedback && (
+          <section className="mt-6 rounded-xl border border-orange-200 bg-orange-50 p-4 dark:border-orange-900 dark:bg-orange-950">
+            <h2 className="font-bold">이번 연습 AI 요약</h2>
+            <p className="mt-2 text-sm leading-6">{feedback.summary}</p>
+          </section>
         )}
 
         <ol className="mt-6 space-y-5">
@@ -296,7 +416,9 @@ export default function InterviewReport({
             const duration = speechDurations[index] ?? 0;
             const syllablesPerMin = syllablesPerMinute(answer, duration);
             const fillerCounts = countFillerWords(answer);
-            const foundFillers = FILLER_WORDS.filter((word) => fillerCounts[word] > 0);
+            const foundFillers = Object.entries(fillerCounts)
+              .filter(([, count]) => count > 0)
+              .map(([word, count]) => `${word} ${count}회`);
             const questionFeedback = feedbackByQuestion.get(question.id);
 
             return (
@@ -330,7 +452,7 @@ export default function InterviewReport({
                     <dt className="text-zinc-500">말버릇 후보</dt>
                     <dd className="mt-1 font-semibold">
                       {foundFillers.length
-                        ? foundFillers.map((word) => `${word} ${fillerCounts[word]}회`).join(", ")
+                        ? foundFillers.join(", ")
                         : "텍스트에서 발견되지 않음"}
                     </dd>
                   </div>

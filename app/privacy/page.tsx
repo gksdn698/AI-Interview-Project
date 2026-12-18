@@ -44,12 +44,19 @@ export default function PrivacyPage() {
             <td className="py-2 pr-3">여러 기기에서 연습 기록 확인</td>
             <td className="py-2">저장 후 1년이 지나면 자동 삭제. 동의 철회나 탈퇴 시 즉시 삭제</td>
           </tr>
+          <tr className="border-t border-zinc-200 dark:border-zinc-800">
+            <td className="py-2 pr-3">별도 선택</td>
+            <td className="py-2 pr-3">면접 질문·답변 텍스트, AI 요약과 문항별 피드백</td>
+            <td className="py-2 pr-3">이전 답변과 개선점 확인</td>
+            <td className="py-2">저장 후 1년이 지나면 자동 삭제. 동의 철회나 탈퇴 시 즉시 삭제</td>
+          </tr>
         </tbody>
       </table>
 
-      <h2 className="mt-8 text-lg font-bold">2. 저장하지 않는 정보</h2>
+      <h2 className="mt-8 text-lg font-bold">2. 별도 동의 없이는 저장하지 않는 정보</h2>
       <ul className="mt-2 list-disc pl-5">
-        <li>음성 녹음, 답변 텍스트, AI 피드백 문장</li>
+        <li>음성 녹음 파일</li>
+        <li>답변 텍스트와 AI 피드백은 별도 선택 동의가 없으면 저장하지 않습니다.</li>
         <li>구글 계정의 이름, 프로필 사진</li>
         <li>실명, 전화번호, 생년월일 (만 14세 이상인지만 확인합니다)</li>
       </ul>
@@ -58,15 +65,16 @@ export default function PrivacyPage() {
       <ul className="mt-2 list-disc pl-5">
         <li>Supabase: 로그인과 데이터베이스 운영. 서버 위치 대한민국(서울 리전).</li>
         <li>
-          Google Gemini API: 답변 피드백 생성. 답변 텍스트가 피드백을 만드는 동안에만 국외 서버로 전송되며, take2는 이를
-          저장하지 않습니다. 로그인 여부와 관계없이 피드백 기능을 쓸 때 해당됩니다.
+          Google Gemini API: 답변 피드백 생성. 답변 텍스트는 피드백을 만드는 동안 국외 서버로 전송됩니다. take2는 질문·답변
+          텍스트와 AI 피드백을 별도 저장 동의가 있는 경우에만 저장합니다. 로그인 여부와 관계없이 피드백 기능을 쓸 때 해당됩니다.
         </li>
       </ul>
 
       <h2 className="mt-8 text-lg font-bold">4. 이용자의 권리</h2>
       <ul className="mt-2 list-disc pl-5">
         <li>동의를 거부할 수 있습니다. 거부해도 면접 연습 기능은 모두 쓸 수 있습니다.</li>
-        <li>선택 동의(연습 기록 저장)는 언제든 철회할 수 있고, 철회하면 저장된 연습 기록은 즉시 삭제됩니다.</li>
+        <li>분석 수치 저장 동의를 철회하면 저장된 분석 수치는 삭제됩니다. 답변 내용 저장 동의가 유지되면 질문·답변·AI 피드백은 계속 보관될 수 있습니다.</li>
+        <li>답변 내용 저장 동의를 철회하면 질문·답변·AI 피드백이 즉시 삭제됩니다. 분석 수치 저장 동의가 유지되면 해당 수치는 계속 보관될 수 있습니다.</li>
         <li>회원 탈퇴 시 계정과 모든 기록을 즉시 삭제합니다.</li>
         <li>만 14세 미만은 가입할 수 없습니다.</li>
       </ul>

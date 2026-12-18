@@ -2,7 +2,7 @@
 
 // 첫 로그인: 닉네임과 개인정보 수집·이용 동의 (/onboarding?next=...)
 // - 필수: 서비스 이용(로그인, 닉네임) + 만 14세 이상 확인
-// - 선택: 연습 기록(분석 수치) 서버 저장. 거부해도 모든 기능을 쓸 수 있습니다.
+// - 선택: 분석 수치 저장과 질문·답변·AI 피드백 저장은 각각 동의를 받습니다.
 // - 동의하지 않고 나가면 방금 만들어진 계정(이메일)을 바로 삭제합니다.
 
 import Link from "next/link";
@@ -19,6 +19,7 @@ export default function OnboardingPage() {
   const [age, setAge] = useState(false);
   const [service, setService] = useState(false);
   const [practiceSync, setPracticeSync] = useState(false);
+  const [practiceContent, setPracticeContent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +40,7 @@ export default function OnboardingPage() {
     setBusy(true);
     setError(null);
     try {
-      await completeOnboarding({ nickname, practiceSync });
+      await completeOnboarding({ nickname, practiceSync, practiceContent });
       router.replace(next());
     } catch (err) {
       setError(err instanceof Error ? err.message : "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
@@ -109,11 +110,17 @@ export default function OnboardingPage() {
                 <td className="py-2 pr-2">여러 기기에서 연습 기록 확인</td>
                 <td className="py-2">저장 후 1년, 또는 동의 철회·탈퇴 시까지</td>
               </tr>
+              <tr className="border-t border-zinc-200 dark:border-zinc-800">
+                <td className="py-2 pr-2 font-semibold">선택</td>
+                <td className="py-2 pr-2">질문·답변 텍스트, AI 요약·문항별 피드백</td>
+                <td className="py-2 pr-2">이전 답변과 개선점 다시 확인</td>
+                <td className="py-2">저장 후 1년, 또는 동의 철회·탈퇴 시까지</td>
+              </tr>
             </tbody>
           </table>
           <p className="mt-3 text-xs text-zinc-500">
-            음성과 답변 내용, 구글 계정의 이름·프로필 사진은 저장하지 않아요. 동의를 거부할 수 있고, 선택 항목을 거부해도 모든
-            기능을 쓸 수 있어요. 자세한 내용은{" "}
+            음성 파일과 구글 계정의 이름·프로필 사진은 저장하지 않아요. 답변 텍스트와 AI 피드백은 별도 동의가 있어야 저장돼요.
+            각 선택 동의를 거부해도 모든 기능을 쓸 수 있어요. 자세한 내용은{" "}
             <Link href="/privacy" target="_blank" className="underline">
               개인정보 처리방침({PRIVACY_VERSION})
             </Link>
@@ -142,7 +149,18 @@ export default function OnboardingPage() {
               className="mt-1 h-4 w-4"
             />
             <span>
-              <b>[선택]</b> 연습 분석 수치를 서버에 저장하는 데 동의합니다. 동의하지 않으면 이 기기에만 저장돼요.
+              <b>[선택]</b> 연습 분석 수치를 서버에 저장하는 데 동의합니다.
+            </span>
+          </label>
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={practiceContent}
+              onChange={(e) => setPracticeContent(e.target.checked)}
+              className="mt-1 h-4 w-4"
+            />
+            <span>
+              <b>[선택]</b> 질문·답변 텍스트와 AI 피드백을 서버에 저장하는 데 동의합니다. 음성 파일은 저장하지 않아요.
             </span>
           </label>
         </div>

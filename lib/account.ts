@@ -1,18 +1,24 @@
 // 계정(선택 기능): 구글 로그인, 첫 로그인 시 닉네임과 동의 받기, 로그아웃.
-// 테이블 구조와 권한은 supabase/migrations/20261218000000_init_practice_tables.sql 참고.
+// 테이블 구조와 권한은 supabase/migrations/ 아래 SQL 마이그레이션 참고.
 // 구글에서 받은 이름과 프로필 사진은 쓰지도 저장하지도 않습니다.
 
 import { getSupabase } from "@/lib/supabase";
 
 /** 개인정보 처리방침 버전. /privacy 내용을 바꾸면 올리고, 다시 동의를 받습니다. */
-export const PRIVACY_VERSION = "2026-12";
+export const PRIVACY_VERSION = "2026-12-v2";
 
 export type AccountState =
   | { status: "loading" }
   | { status: "disabled" } // 환경변수 없음: 로그인 기능 숨김
   | { status: "signed-out" }
   | { status: "needs-onboarding"; userId: string; nickname: string | null }
-  | { status: "ready"; userId: string; nickname: string; practiceSync: boolean };
+  | {
+      status: "ready";
+      userId: string;
+      nickname: string;
+      practiceSync: boolean;
+      practiceContent: boolean;
+    };
 
 export const NICKNAME_MAX = 20;
 
@@ -45,7 +51,13 @@ export async function loadAccount(): Promise<AccountState> {
   if (!nickname || !active.has("service")) {
     return { status: "needs-onboarding", userId: user.id, nickname };
   }
-  return { status: "ready", userId: user.id, nickname, practiceSync: active.has("practice_sync") };
+  return {
+    status: "ready",
+    userId: user.id,
+    nickname,
+    practiceSync: active.has("practice_sync"),
+    practiceContent: active.has("practice_content"),
+  };
 }
 
 /** 구글 로그인 화면으로 이동합니다. 로그인 후 /auth/callback을 거쳐 next로 돌아옵니다. */
@@ -66,8 +78,12 @@ export async function signOut() {
   await supabase?.auth.signOut();
 }
 
-/** 첫 로그인: 필수 동의(서비스 이용, 만 14세 이상) + 선택 동의(연습 기록 저장) + 닉네임 저장 */
-export async function completeOnboarding(input: { nickname: string; practiceSync: boolean }) {
+/** 첫 로그인: 필수 동의와 두 가지 선택 동의를 받고 닉네임을 저장합니다. */
+export async function completeOnboarding(input: {
+  nickname: string;
+  practiceSync: boolean;
+  practiceContent: boolean;
+}) {
   const supabase = getSupabase();
   if (!supabase) throw new Error("로그인 기능이 설정되지 않았어요.");
   const { data: sessionData } = await supabase.auth.getSession();
@@ -91,6 +107,8 @@ export async function completeOnboarding(input: { nickname: string; practiceSync
   if (!active.has("service")) toInsert.push({ purpose: "service", version: PRIVACY_VERSION, age_confirmed: true });
   if (input.practiceSync && !active.has("practice_sync"))
     toInsert.push({ purpose: "practice_sync", version: PRIVACY_VERSION, age_confirmed: false });
+  if (input.practiceContent && !active.has("practice_content"))
+    toInsert.push({ purpose: "practice_content", version: PRIVACY_VERSION, age_confirmed: false });
   if (toInsert.length) {
     const { error } = await supabase.from("consents").insert(toInsert);
     if (error) throw error;
@@ -109,8 +127,7 @@ export async function completeOnboarding(input: { nickname: string; practiceSync
   if (profileError) throw profileError;
 }
 
-/** 연습 기록 저장 동의를 켜거나 철회합니다. 철회하면 저장된 기록도 즉시 삭제됩니다. */
-export async function setPracticeSyncConsent(enabled: boolean) {
+async function setOptionalConsent(purpose: "practice_sync" | "practice_content", enabled: boolean) {
   const supabase = getSupabase();
   if (!supabase) throw new Error("로그인 기능이 설정되지 않았어요.");
 
@@ -124,14 +141,14 @@ export async function setPracticeSyncConsent(enabled: boolean) {
       .from("consents")
       .select("id")
       .eq("user_id", userId)
-      .eq("purpose", "practice_sync")
+      .eq("purpose", purpose)
       .is("withdrawn_at", null)
       .maybeSingle();
     if (readError) throw readError;
     if (existing) return;
 
     const { error } = await supabase.from("consents").insert({
-      purpose: "practice_sync",
+      purpose,
       version: PRIVACY_VERSION,
       age_confirmed: false,
     });
@@ -139,8 +156,16 @@ export async function setPracticeSyncConsent(enabled: boolean) {
     return;
   }
 
-  const { error } = await supabase.rpc("withdraw_consent", { p_purpose: "practice_sync" });
+  const { error } = await supabase.rpc("withdraw_consent", { p_purpose: purpose });
   if (error) throw error;
+}
+
+export function setPracticeSyncConsent(enabled: boolean) {
+  return setOptionalConsent("practice_sync", enabled);
+}
+
+export function setPracticeContentConsent(enabled: boolean) {
+  return setOptionalConsent("practice_content", enabled);
 }
 
 /** 외부 주소로 튕겨 나가지 않도록 같은 사이트 경로만 허용 */

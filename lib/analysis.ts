@@ -28,17 +28,22 @@ export function speedLabel(spm: number | null): "느림" | "적당" | "빠름" |
   return "적당";
 }
 
-export const FILLER_WORDS = ["음", "어", "그게", "약간", "그니까", "그러니까"] as const;
+export const FILLER_WORDS = ["음", "어", "그게", "약간", "그니까", "그러니까", "그냥"] as const;
+export const REPEATED_WORD_LABEL = "반복어" as const;
 
-export type FillerCounts = Record<(typeof FILLER_WORDS)[number], number>;
+export type FillerCounts = Record<(typeof FILLER_WORDS)[number] | typeof REPEATED_WORD_LABEL, number>;
 
-/** 인식되거나 입력된 답변 텍스트에서 독립된 말버릇 단어를 센다. */
+/** 답변에서 등록한 말버릇 후보와 바로 이어지는 같은 단어의 반복 횟수를 센다. */
 export function countFillerWords(text: string): FillerCounts {
-  const counts = Object.fromEntries(FILLER_WORDS.map((word) => [word, 0])) as FillerCounts;
+  const counts = Object.fromEntries(
+    [...FILLER_WORDS, REPEATED_WORD_LABEL].map((word) => [word, 0]),
+  ) as FillerCounts;
   const words = text.match(/[가-힣]+/g) ?? [];
 
-  for (const word of words) {
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
     if (word in counts) counts[word as keyof FillerCounts] += 1;
+    if (index > 0 && word === words[index - 1]) counts[REPEATED_WORD_LABEL] += 1;
   }
 
   return counts;

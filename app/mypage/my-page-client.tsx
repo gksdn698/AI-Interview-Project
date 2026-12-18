@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { setPracticeSyncConsent } from "@/lib/account";
+import {
+  setPracticeContentConsent,
+  setPracticeSyncConsent,
+} from "@/lib/account";
+import { isQuestionFeedback, type QuestionFeedback } from "@/lib/feedback";
 import { interviewTypes, roles, type InterviewMode, type InterviewRole, type InterviewType } from "@/lib/interview-options";
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
@@ -11,6 +15,9 @@ type SavedPracticeRecord = {
   sessionId: string;
   questionOrder: number;
   answerMode: "voice" | "text";
+  questionText: string | null;
+  answerText: string | null;
+  feedback: QuestionFeedback | null;
   speedSpm: number | null;
   fillerTotal: number | null;
   durationSec: number | null;
@@ -25,6 +32,7 @@ type SavedPracticeSession = {
   avgSpeedSpm: number | null;
   totalFillerCount: number | null;
   totalDurationSec: number | null;
+  feedbackSummary: string | null;
   createdAt: string;
   records: SavedPracticeRecord[];
 };
@@ -54,7 +62,8 @@ function parseSessions(value: unknown): Omit<SavedPracticeSession, "records">[] 
       typeof entry.role !== "string" ||
       typeof entry.interview_type !== "string" ||
       typeof entry.mode !== "string" ||
-      typeof entry.created_at !== "string"
+      typeof entry.created_at !== "string" ||
+      (entry.ai_feedback_summary !== null && typeof entry.ai_feedback_summary !== "string")
     ) {
       throw new Error("연습 기록 항목에 필요한 정보가 없어요.");
     }
@@ -74,6 +83,7 @@ function parseSessions(value: unknown): Omit<SavedPracticeSession, "records">[] 
       avgSpeedSpm: readNullableNumber(entry.avg_speed_spm, "평균 말 속도"),
       totalFillerCount: readNullableNumber(entry.total_filler_count, "말버릇 횟수"),
       totalDurationSec: readNullableNumber(entry.total_duration_sec, "답변 시간"),
+      feedbackSummary: entry.ai_feedback_summary,
       createdAt: entry.created_at,
     };
   });
@@ -90,11 +100,21 @@ function parseRecords(value: unknown): SavedPracticeRecord[] {
     ) {
       throw new Error("문항 기록 항목에 필요한 정보가 없어요.");
     }
+    if (
+      (entry.question_text !== null && typeof entry.question_text !== "string") ||
+      (entry.answer_text !== null && typeof entry.answer_text !== "string") ||
+      (entry.feedback !== null && !isQuestionFeedback(entry.feedback))
+    ) {
+      throw new Error("문항의 질문·답변·피드백 기록 형식이 올바르지 않아요.");
+    }
 
     return {
       sessionId: entry.session_id,
       questionOrder: readNumber(entry.question_order, "문항 순서"),
       answerMode: entry.answer_mode,
+      questionText: entry.question_text,
+      answerText: entry.answer_text,
+      feedback: entry.feedback,
       speedSpm: readNullableNumber(entry.speed_spm, "말 속도"),
       fillerTotal: readNullableNumber(entry.filler_total, "말버릇 횟수"),
       durationSec: readNullableNumber(entry.duration_sec, "답변 시간"),
@@ -106,6 +126,7 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("ko-KR", {
     dateStyle: "long",
     timeStyle: "short",
+    timeZone: "Asia/Seoul",
   }).format(new Date(value));
 }
 
@@ -134,12 +155,14 @@ export default function MyPageClient() {
 
   const userId = account.status === "ready" ? account.userId : null;
   const practiceSync = account.status === "ready" && account.practiceSync;
+  const practiceContent = account.status === "ready" && account.practiceContent;
+  const hasHistoryConsent = practiceSync || practiceContent;
   const visibleSessions = sessionsUserId === userId ? sessions : [];
   const loadingRecords =
-    practiceSync && userId !== null && sessionsUserId !== userId && recordsErrorUserId !== userId;
+    hasHistoryConsent && userId !== null && sessionsUserId !== userId && recordsErrorUserId !== userId;
 
   useEffect(() => {
-    if (!userId || !practiceSync) return;
+    if (!userId || !hasHistoryConsent) return;
 
     let active = true;
 
@@ -150,7 +173,7 @@ export default function MyPageClient() {
       const { data: sessionData, error: sessionError } = await supabase
         .from("practice_sessions")
         .select(
-          "id, role, interview_type, mode, question_count, avg_speed_spm, total_filler_count, total_duration_sec, created_at",
+          "id, role, interview_type, mode, question_count, avg_speed_spm, total_filler_count, total_duration_sec, ai_feedback_summary, created_at",
         )
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
@@ -171,7 +194,7 @@ export default function MyPageClient() {
       const sessionIds = parsedSessions.map((session) => session.id);
       const { data: recordData, error: recordError } = await supabase
         .from("practice_records")
-        .select("session_id, question_order, answer_mode, speed_spm, filler_total, duration_sec")
+        .select("session_id, question_order, answer_mode, question_text, answer_text, feedback, speed_spm, filler_total, duration_sec")
         .eq("user_id", userId)
         .in("session_id", sessionIds)
         .order("question_order", { ascending: true });
@@ -212,11 +235,18 @@ export default function MyPageClient() {
     return () => {
       active = false;
     };
-  }, [practiceSync, reloadKey, userId]);
+  }, [hasHistoryConsent, reloadKey, userId]);
 
-  async function handleConsentChange(enabled: boolean) {
+  async function handleConsentChange(
+    purpose: "practice_sync" | "practice_content",
+    enabled: boolean,
+  ) {
     setConsentError(null);
-    if (!enabled && !window.confirm("연습 기록 저장을 끄면 저장된 기록이 모두 삭제됩니다. 계속할까요?")) {
+    const confirmation =
+      purpose === "practice_sync"
+        ? "분석 수치 저장을 끄면 저장된 분석 수치가 삭제됩니다. 질문·답변 저장 동의가 켜져 있으면 텍스트 기록은 남습니다. 계속할까요?"
+        : "질문·답변 텍스트와 AI 피드백을 삭제할까요? 분석 수치 저장 동의가 켜져 있으면 분석 수치는 남습니다.";
+    if (!enabled && !window.confirm(confirmation)) {
       return;
     }
 
@@ -225,11 +255,18 @@ export default function MyPageClient() {
     setRecordsErrorUserId(null);
     setSessionsUserId(null);
     try {
-      await setPracticeSyncConsent(enabled);
-      if (!enabled) setSessions([]);
+      if (purpose === "practice_sync") {
+        await setPracticeSyncConsent(enabled);
+      } else {
+        await setPracticeContentConsent(enabled);
+      }
+      if (!enabled && !(purpose === "practice_sync" ? practiceContent : practiceSync)) {
+        setSessions([]);
+      }
       await refresh();
+      setReloadKey((key) => key + 1);
     } catch (error) {
-      if (userId && practiceSync) setSessionsUserId(userId);
+      if (userId && hasHistoryConsent) setSessionsUserId(userId);
       setConsentError(
         error instanceof Error ? error.message : "연습 기록 설정을 바꾸지 못했어요. 다시 시도해 주세요.",
       );
@@ -273,7 +310,19 @@ export default function MyPageClient() {
     (sum, session) => sum + (session.totalFillerCount ?? 0),
     0,
   );
-  const hasFillerMetrics = visibleSessions.some((session) => session.totalFillerCount !== null);
+  const hasFillerMetrics =
+    practiceSync && visibleSessions.some((session) => session.totalFillerCount !== null);
+  const trendSessions = visibleSessions.slice(0, 8).reverse();
+  const speedTrend = trendSessions.flatMap((session) =>
+    session.avgSpeedSpm === null
+      ? []
+      : [{ label: formatTrendDate(session.createdAt), value: session.avgSpeedSpm }],
+  );
+  const fillerTrend = trendSessions.flatMap((session) =>
+    session.totalFillerCount === null
+      ? []
+      : [{ label: formatTrendDate(session.createdAt), value: session.totalFillerCount }],
+  );
 
   if (account.status === "loading") {
     return <main className="flex flex-1 items-center justify-center p-6 text-zinc-500">계정 정보를 불러오는 중…</main>;
@@ -323,36 +372,37 @@ export default function MyPageClient() {
       </header>
 
       <section className="mt-7 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="max-w-2xl">
-            <h2 className="font-bold">연습 기록 저장</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-500">
-              동의하면 다음 연습부터 면접 유형과 말 속도·말버릇·답변 시간 같은 분석 수치를 최대 1년간 저장해요.
-              답변 내용과 음성은 저장하지 않습니다.
-            </p>
-          </div>
-          <label className="inline-flex cursor-pointer items-center gap-3 rounded-xl bg-zinc-100 px-4 py-3 text-sm font-semibold dark:bg-zinc-900">
-            <input
-              type="checkbox"
-              checked={practiceSync}
-              disabled={consentBusy}
-              onChange={(event) => void handleConsentChange(event.target.checked)}
-              className="h-4 w-4 accent-orange-600"
-            />
-            {consentBusy ? "저장 중…" : practiceSync ? "저장 켜짐" : "저장 꺼짐"}
-          </label>
+        <h2 className="font-bold">연습 기록 저장 설정</h2>
+        <p className="mt-2 text-sm leading-6 text-zinc-500">
+          두 항목은 각각 선택할 수 있어요. 음성 파일은 저장하지 않으며, 저장한 기록은 1년 후 자동 삭제돼요.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <ConsentToggle
+            title="분석 수치 저장"
+            description="면접 유형, 말 속도, 말버릇, 답변 시간을 저장해 진행 추이를 보여줘요."
+            checked={practiceSync}
+            disabled={consentBusy}
+            busy={consentBusy}
+            onChange={(enabled) => void handleConsentChange("practice_sync", enabled)}
+          />
+          <ConsentToggle
+            title="질문·답변·AI 피드백 저장"
+            description="질문과 답변 텍스트, AI 요약과 문항별 피드백을 다시 볼 수 있어요."
+            checked={practiceContent}
+            disabled={consentBusy}
+            busy={consentBusy}
+            onChange={(enabled) => void handleConsentChange("practice_content", enabled)}
+          />
         </div>
         {consentError && (
           <p role="alert" className="mt-3 text-sm text-red-700 dark:text-red-300">{consentError}</p>
         )}
-        {practiceSync && (
-          <p className="mt-3 text-xs leading-5 text-zinc-500">
-            저장 동의를 끄면 보관 중인 연습 기록이 즉시 삭제됩니다. 저장 기간이 지난 기록은 자동 삭제돼요.
-          </p>
-        )}
+        <p className="mt-3 text-xs leading-5 text-zinc-500">
+          분석 수치 동의를 끄면 수치만 삭제되고, 내용 저장 동의를 끄면 질문·답변·AI 피드백이 삭제돼요. 각 동의는 언제든 철회할 수 있습니다.
+        </p>
       </section>
 
-      {practiceSync && (
+      {hasHistoryConsent && (
         <section className="mt-8">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -384,7 +434,7 @@ export default function MyPageClient() {
           {!loadingRecords && !recordsError && visibleSessions.length === 0 && (
             <div className="mt-5 rounded-2xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
               <p className="font-semibold">아직 저장된 연습 기록이 없어요.</p>
-              <p className="mt-2 text-sm text-zinc-500">연습을 마치면 분석 수치가 여기에 쌓여요.</p>
+              <p className="mt-2 text-sm text-zinc-500">동의한 항목이 다음 연습부터 여기에 쌓여요.</p>
               <Link href="/" className="mt-4 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white">
                 첫 연습 시작하기
               </Link>
@@ -395,8 +445,43 @@ export default function MyPageClient() {
             <>
               <div className="mt-5 grid gap-3 sm:grid-cols-3">
                 <StatCard label="불러온 면접" value={`${visibleSessions.length}회`} />
-                <StatCard label="음성 답변 평균 말 속도" value={formatNullable(averageSpeed, "음절/분")} />
-                <StatCard label="누적 말버릇" value={hasFillerMetrics ? `${totalFillerCount}회` : "음성 기록 없음"} />
+                <StatCard
+                  label="음성 답변 평균 말 속도"
+                  value={practiceSync ? formatNullable(averageSpeed, "음절/분") : "분석 수치 저장 꺼짐"}
+                />
+                <StatCard
+                  label="누적 말버릇"
+                  value={
+                    !practiceSync
+                      ? "분석 수치 저장 꺼짐"
+                      : hasFillerMetrics
+                        ? `${totalFillerCount}회`
+                        : "음성 기록 없음"
+                  }
+                />
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <TrendChart
+                  title="최근 말 속도 변화"
+                  unit="음절/분"
+                  points={speedTrend}
+                  emptyMessage={
+                    practiceSync
+                      ? "음성 답변 기록이 쌓이면 말 속도 추이를 보여드려요."
+                      : "분석 수치 저장에 동의하면 말 속도 추이를 볼 수 있어요."
+                  }
+                />
+                <TrendChart
+                  title="최근 말버릇 변화"
+                  unit="회"
+                  points={fillerTrend}
+                  emptyMessage={
+                    practiceSync
+                      ? "음성 답변 기록이 쌓이면 말버릇 변화를 보여드려요."
+                      : "분석 수치 저장에 동의하면 말버릇 변화를 볼 수 있어요."
+                  }
+                />
               </div>
 
               <ol className="mt-5 space-y-4">
@@ -430,15 +515,28 @@ export default function MyPageClient() {
                       <Metric label="평균 말 속도" value={formatNullable(session.avgSpeedSpm, "음절/분")} />
                       <Metric
                         label="말버릇"
-                        value={session.totalFillerCount === null ? "음성 답변 없음" : `${session.totalFillerCount}회`}
+                        value={
+                          !practiceSync
+                            ? "저장 동의 꺼짐"
+                            : session.totalFillerCount === null
+                              ? "음성 답변 없음"
+                              : `${session.totalFillerCount}회`
+                        }
                       />
                       <Metric label="음성 답변 시간" value={formatDuration(session.totalDurationSec)} />
                       <Metric label="답변 기록" value={`${session.records.length}개`} />
                     </dl>
 
+                    {session.feedbackSummary && (
+                      <section className="mt-4 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm leading-6 dark:border-orange-900 dark:bg-orange-950">
+                        <h4 className="font-bold">AI 피드백 요약</h4>
+                        <p className="mt-1">{session.feedbackSummary}</p>
+                      </section>
+                    )}
+
                     {session.records.length > 0 && (
                       <details className="mt-4">
-                        <summary className="cursor-pointer text-sm font-semibold">문항별 분석 보기</summary>
+                        <summary className="cursor-pointer text-sm font-semibold">질문·답변·문항별 분석 보기</summary>
                         <ol className="mt-3 space-y-2">
                           {session.records.map((record) => (
                             <li key={`${record.sessionId}-${record.questionOrder}`} className="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
@@ -450,6 +548,45 @@ export default function MyPageClient() {
                                 {record.fillerTotal === null ? "측정 안 됨" : `${record.fillerTotal}회`} · 답변 시간{" "}
                                 {formatDuration(record.durationSec)}
                               </p>
+                              {record.questionText && (
+                                <div className="mt-4">
+                                  <p className="font-semibold">질문</p>
+                                  <p className="mt-1 whitespace-pre-wrap leading-6">{record.questionText}</p>
+                                </div>
+                              )}
+                              {record.answerText && (
+                                <div className="mt-3">
+                                  <p className="font-semibold">내 답변</p>
+                                  <p className="mt-1 whitespace-pre-wrap leading-6">{record.answerText}</p>
+                                </div>
+                              )}
+                              {record.feedback && (
+                                <div className="mt-4 space-y-3 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="font-semibold">AI 피드백</p>
+                                    <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800 dark:bg-orange-900 dark:text-orange-100">
+                                      적합도 {record.feedback.relevance}
+                                    </span>
+                                  </div>
+                                  <p className="leading-6">{record.feedback.assessment}</p>
+                                  <FeedbackList label="좋았던 점" items={record.feedback.strengths} />
+                                  <FeedbackList label="보완할 점" items={record.feedback.missingPoints} />
+                                  <p className="leading-6">
+                                    <b>다음 연습:</b> {record.feedback.nextStep}
+                                  </p>
+                                  <details>
+                                    <summary className="cursor-pointer font-semibold">고쳐 쓴 예시 답변</summary>
+                                    <p className="mt-2 whitespace-pre-wrap leading-6">
+                                      {record.feedback.rewrittenAnswer}
+                                    </p>
+                                  </details>
+                                </div>
+                              )}
+                              {!record.questionText && !record.answerText && !record.feedback && (
+                                <p className="mt-3 text-xs text-zinc-500">
+                                  질문·답변 내용은 내용 저장에 동의한 뒤 진행한 연습부터 표시돼요.
+                                </p>
+                              )}
                             </li>
                           ))}
                         </ol>
@@ -471,6 +608,104 @@ function StatCard({ label, value }: { label: string; value: string }) {
     <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
       <p className="text-xs font-medium text-zinc-500">{label}</p>
       <p className="mt-2 font-bold">{value}</p>
+    </div>
+  );
+}
+
+function formatTrendDate(value: string) {
+  return new Intl.DateTimeFormat("ko-KR", {
+    month: "numeric",
+    day: "numeric",
+    timeZone: "Asia/Seoul",
+  }).format(new Date(value));
+}
+
+function ConsentToggle({
+  title,
+  description,
+  checked,
+  disabled,
+  busy,
+  onChange,
+}: {
+  title: string;
+  description: string;
+  checked: boolean;
+  disabled: boolean;
+  busy: boolean;
+  onChange: (enabled: boolean) => void;
+}) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-zinc-50 p-4 text-sm dark:bg-zinc-900">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+        className="mt-1 h-4 w-4 accent-orange-600"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        <span className="mt-1 block text-xs leading-5 text-zinc-500">{description}</span>
+        <span className="mt-2 block text-xs font-semibold text-orange-700 dark:text-orange-300">
+          {busy ? "저장 중…" : checked ? "저장 켜짐" : "저장 꺼짐"}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+function TrendChart({
+  title,
+  unit,
+  points,
+  emptyMessage,
+}: {
+  title: string;
+  unit: string;
+  points: { label: string; value: number }[];
+  emptyMessage: string;
+}) {
+  const maxValue = Math.max(1, ...points.map((point) => point.value));
+
+  return (
+    <figure className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+      <figcaption className="font-semibold">{title}</figcaption>
+      {points.length === 0 ? (
+        <p className="mt-3 text-sm text-zinc-500">{emptyMessage}</p>
+      ) : (
+        <div
+          role="img"
+          aria-label={`${title}: ${points.map((point) => `${point.label} ${point.value}${unit}`).join(", ")}`}
+          className="mt-3 flex h-36 items-end gap-2"
+        >
+          {points.map((point, index) => (
+            <div key={`${point.label}-${index}`} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+              <span className="max-w-full truncate text-[10px] text-zinc-600 dark:text-zinc-300">
+                {point.value}
+              </span>
+              <div className="flex h-24 w-full items-end">
+                <span
+                  className="w-full rounded-t bg-orange-500"
+                  style={{ height: `${point.value === 0 ? 4 : Math.max((point.value / maxValue) * 100, 8)}%` }}
+                />
+              </div>
+              <span className="max-w-full truncate text-[10px] text-zinc-500">{point.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </figure>
+  );
+}
+
+function FeedbackList({ label, items }: { label: string; items: string[] }) {
+  return (
+    <div>
+      <p className="font-semibold">{label}</p>
+      <ul className="mt-1 list-inside list-disc space-y-1 text-zinc-600 dark:text-zinc-300">
+        {items.map((item, index) => <li key={`${label}-${index}`}>{item}</li>)}
+      </ul>
     </div>
   );
 }
