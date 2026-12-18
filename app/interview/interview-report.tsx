@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { countFillerWords, countSyllables, FILLER_WORDS, speedLabel, syllablesPerMinute } from "@/lib/analysis";
 import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback";
 import { isFeedbackResponse } from "@/lib/feedback";
 import type { InterviewMode, InterviewQuestion, InterviewRole, InterviewType } from "@/lib/questions";
+import { buildPracticeRecordPayload, type AnswerMode } from "@/lib/practice-records";
+import { getSupabase } from "@/lib/supabase";
+import { useAccount } from "@/lib/use-account";
+
+type PracticeSaveStatus = "idle" | "saving" | "saved" | "error";
 
 type InterviewReportProps = {
   role: InterviewRole;
@@ -13,6 +18,7 @@ type InterviewReportProps = {
   mode: InterviewMode;
   questions: InterviewQuestion[];
   answers: string[];
+  answerModes: AnswerMode[];
   speechDurations: number[];
   onRestart: () => void;
 };
@@ -32,12 +38,30 @@ export default function InterviewReport({
   mode,
   questions,
   answers,
+  answerModes,
   speechDurations,
   onRestart,
 }: InterviewReportProps) {
+  const { account } = useAccount();
   const [feedback, setFeedback] = useState<FeedbackResponse | null>(null);
   const [loadingFeedback, setLoadingFeedback] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
+  const [practiceSaveStatus, setPracticeSaveStatus] = useState<PracticeSaveStatus>("idle");
+  const [practiceSaveError, setPracticeSaveError] = useState<string | null>(null);
+  const saveStarted = useRef(false);
+  const practiceRecordPayload = useMemo(
+    () =>
+      buildPracticeRecordPayload({
+        role,
+        type,
+        mode,
+        questions,
+        answers,
+        answerModes,
+        speechDurations,
+      }),
+    [answerModes, answers, mode, questions, role, speechDurations, type],
+  );
 
   const requestItems = questions.flatMap((question, index) => {
     const answer = answers[index]?.trim() ?? "";
@@ -59,6 +83,84 @@ export default function InterviewReport({
     requestItems.some((item) => item.answer.length > 5000 || item.question.length > 500) ||
     requestCharacterCount > 20000;
   const feedbackByQuestion = new Map(feedback?.items.map((item) => [item.questionId, item]) ?? []);
+
+  const savePracticeRecord = useCallback(async () => {
+    if (saveStarted.current) return;
+    saveStarted.current = true;
+    setPracticeSaveStatus("saving");
+    setPracticeSaveError(null);
+
+    const supabase = getSupabase();
+    if (!supabase) {
+      saveStarted.current = false;
+      setPracticeSaveError("저장 기능을 사용할 수 없어요. 환경 설정을 확인해 주세요.");
+      setPracticeSaveStatus("error");
+      return;
+    }
+
+    let sessionId: string | null = null;
+    try {
+      const { data, error } = await supabase
+        .from("practice_sessions")
+        .insert(practiceRecordPayload.session)
+        .select("id")
+        .single();
+      if (error) throw error;
+      if (!data || typeof data.id !== "string") {
+        throw new Error("저장된 연습 기록을 확인하지 못했어요.");
+      }
+
+      sessionId = data.id;
+      if (practiceRecordPayload.records.length > 0) {
+        const { error: recordsError } = await supabase.from("practice_records").insert(
+          practiceRecordPayload.records.map((record) => ({
+            ...record,
+            session_id: sessionId,
+          })),
+        );
+        if (recordsError) {
+          const { error: cleanupError } = await supabase
+            .from("practice_sessions")
+            .delete()
+            .eq("id", sessionId);
+          sessionId = null;
+          if (cleanupError) {
+            throw new Error(
+              `문항별 기록을 저장하지 못했고 연습 요약을 정리하지 못했어요. 마이페이지에서 해당 기록을 삭제해 주세요. ${cleanupError.message}`,
+            );
+          }
+          throw recordsError;
+        }
+      }
+
+      setPracticeSaveStatus("saved");
+    } catch (error) {
+      saveStarted.current = false;
+      setPracticeSaveError(
+        error instanceof Error ? error.message : "연습 기록을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
+      setPracticeSaveStatus("error");
+    }
+  }, [practiceRecordPayload]);
+
+  useEffect(() => {
+    if (account.status !== "ready" || !account.practiceSync) return;
+    const timeoutId = window.setTimeout(() => {
+      void savePracticeRecord();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [account, savePracticeRecord]);
+
+  const practiceSaveDisplayStatus: PracticeSaveStatus | "checking" | "consent-required" | "unavailable" =
+    account.status === "loading"
+      ? "checking"
+      : account.status !== "ready"
+        ? "unavailable"
+        : !account.practiceSync
+          ? "consent-required"
+          : practiceSaveStatus === "idle"
+            ? "checking"
+            : practiceSaveStatus;
 
   async function requestFeedback() {
     if (requestItems.length === 0 || loadingFeedback) return;
@@ -136,6 +238,51 @@ export default function InterviewReport({
             <p className="mt-2">AI 분석은 답변당 5,000자, 전체 20,000자까지 지원합니다.</p>
           )}
         </div>
+
+        <section className="mt-5 rounded-xl border border-zinc-200 p-4 text-sm leading-6 dark:border-zinc-800">
+          {practiceSaveDisplayStatus === "checking" && (
+            <p role="status" className="text-zinc-500">연습 기록 설정을 확인하고 있어요…</p>
+          )}
+          {practiceSaveDisplayStatus === "saving" && (
+            <p role="status" className="text-zinc-500">답변 내용과 음성은 제외하고 분석 수치만 저장하고 있어요…</p>
+          )}
+          {practiceSaveDisplayStatus === "saved" && (
+            <p role="status">
+              연습 기록을 저장했어요. 답변 내용과 음성은 저장하지 않습니다.{" "}
+              <Link href="/mypage" className="font-semibold text-orange-700 underline dark:text-orange-300">
+                마이페이지에서 기록 보기
+              </Link>
+            </p>
+          )}
+          {practiceSaveDisplayStatus === "consent-required" && (
+            <p>
+              연습 기록 저장이 꺼져 있어 이번 기록은 저장하지 않았어요.{" "}
+              <Link href="/mypage" className="font-semibold text-orange-700 underline dark:text-orange-300">
+                마이페이지에서 저장 켜기
+              </Link>
+            </p>
+          )}
+          {practiceSaveDisplayStatus === "unavailable" && (
+            <p>
+              로그인하고 연습 기록 저장에 동의하면 다음 연습부터 기록을 볼 수 있어요.{" "}
+              <Link href="/" className="font-semibold text-orange-700 underline dark:text-orange-300">
+                로그인하기
+              </Link>
+            </p>
+          )}
+          {practiceSaveDisplayStatus === "error" && (
+            <div role="alert" className="text-red-700 dark:text-red-300">
+              <p>{practiceSaveError}</p>
+              <button
+                type="button"
+                onClick={() => void savePracticeRecord()}
+                className="mt-2 font-semibold underline"
+              >
+                다시 저장하기
+              </button>
+            </div>
+          )}
+        </section>
 
         {feedbackError && (
           <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">

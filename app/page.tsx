@@ -1,4 +1,5 @@
 import Link from "next/link";
+import AuthButton from "@/app/auth-button";
 import HomeInterviewSetup from "@/app/home-interview-setup";
 
 export default function Home() {
@@ -9,10 +10,13 @@ export default function Home() {
           <Link href="/" className="text-2xl font-black tracking-tight text-orange-600">
             take2
           </Link>
-          <span className="inline-flex items-center gap-2 rounded-full border border-stone-300 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            면접 스튜디오
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="hidden items-center gap-2 rounded-full border border-stone-300 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 sm:inline-flex">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              면접 스튜디오
+            </span>
+            <AuthButton />
+          </div>
         </header>
 
         <HomeInterviewSetup />

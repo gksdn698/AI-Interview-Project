@@ -15,6 +15,7 @@ import {
 } from "@/lib/questions";
 import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
 import { isPressureQuestionSet } from "@/lib/pressure-questions";
+import { type AnswerMode } from "@/lib/practice-records";
 import InterviewerAvatar, { PRESSURE_PANEL_MEMBERS } from "./interviewer-avatar";
 import InterviewReport from "./interview-report";
 
@@ -80,6 +81,8 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
+  const [answerModes, setAnswerModes] = useState<AnswerMode[]>([]);
+  const [currentAnswerMode, setCurrentAnswerMode] = useState<AnswerMode>("text");
   const [speechDurations, setSpeechDurations] = useState<number[]>([]);
   const [answer, setAnswer] = useState("");
   const [interimText, setInterimText] = useState("");
@@ -267,6 +270,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
       const result = await activeRecorder.stop();
       const updatedAnswer = combineAnswer(answerPrefix.current, result.text);
       setAnswer(updatedAnswer);
+      setCurrentAnswerMode((previous) =>
+        previous === "text" && answerPrefix.current ? "text" : "voice",
+      );
       setSpeechDurations((previous) => {
         const next = [...previous];
         next[currentIndex] = (next[currentIndex] ?? 0) + result.durationSec;
@@ -292,6 +298,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     const updatedAnswers = [...answers];
     updatedAnswers[currentIndex] = answer.trim();
     setAnswers(updatedAnswers);
+    const updatedAnswerModes = [...answerModes];
+    updatedAnswerModes[currentIndex] = currentAnswerMode;
+    setAnswerModes(updatedAnswerModes);
 
     if (currentIndex === sessionQuestions.length - 1) {
       setCompleted(true);
@@ -301,6 +310,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     const nextIndex = currentIndex + 1;
     setCurrentIndex(nextIndex);
     setAnswer(updatedAnswers[nextIndex] ?? "");
+    setCurrentAnswerMode(updatedAnswerModes[nextIndex] ?? "text");
     setElapsed(0);
     setErrorMessage(null);
     setSpeechMessage(null);
@@ -310,6 +320,8 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   function restartInterview() {
     stopQuestionSpeech();
     setAnswers(sessionQuestions.map(() => ""));
+    setAnswerModes([]);
+    setCurrentAnswerMode("text");
     setSpeechDurations([]);
     setCurrentIndex(0);
     setAnswer("");
@@ -327,6 +339,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
         mode={mode}
         questions={sessionQuestions}
         answers={answers}
+        answerModes={answerModes}
         speechDurations={speechDurations}
         onRestart={restartInterview}
       />
@@ -549,6 +562,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
             value={answer}
             onChange={(event) => {
               setAnswer(event.target.value);
+              setCurrentAnswerMode("text");
               setSpeechMessage(null);
             }}
             disabled={listening || finishing}

@@ -1,0 +1,150 @@
+// 계정(선택 기능): 구글 로그인, 첫 로그인 시 닉네임과 동의 받기, 로그아웃.
+// 테이블 구조와 권한은 supabase/migrations/20261218000000_init_practice_tables.sql 참고.
+// 구글에서 받은 이름과 프로필 사진은 쓰지도 저장하지도 않습니다.
+
+import { getSupabase } from "@/lib/supabase";
+
+/** 개인정보 처리방침 버전. /privacy 내용을 바꾸면 올리고, 다시 동의를 받습니다. */
+export const PRIVACY_VERSION = "2026-12";
+
+export type AccountState =
+  | { status: "loading" }
+  | { status: "disabled" } // 환경변수 없음: 로그인 기능 숨김
+  | { status: "signed-out" }
+  | { status: "needs-onboarding"; userId: string; nickname: string | null }
+  | { status: "ready"; userId: string; nickname: string; practiceSync: boolean };
+
+export const NICKNAME_MAX = 20;
+
+export function validateNickname(raw: string): string | null {
+  const v = raw.trim();
+  if (v.length < 1) return "닉네임을 입력해 주세요.";
+  if (v.length > NICKNAME_MAX) return `닉네임은 ${NICKNAME_MAX}자까지 쓸 수 있어요.`;
+  return null;
+}
+
+/** 로그인 상태와 가입 완료 여부를 읽습니다. */
+export async function loadAccount(): Promise<AccountState> {
+  const supabase = getSupabase();
+  if (!supabase) return { status: "disabled" };
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData.session?.user;
+  if (!user) return { status: "signed-out" };
+
+  const [profileRes, consentRes] = await Promise.all([
+    supabase.from("profiles").select("nickname").eq("id", user.id).maybeSingle(),
+    supabase.from("consents").select("purpose").eq("user_id", user.id).is("withdrawn_at", null),
+  ]);
+  if (profileRes.error) throw profileRes.error;
+  if (consentRes.error) throw consentRes.error;
+
+  const active = new Set((consentRes.data ?? []).map((c) => c.purpose as string));
+  const nickname = (profileRes.data?.nickname as string | undefined) ?? null;
+
+  if (!nickname || !active.has("service")) {
+    return { status: "needs-onboarding", userId: user.id, nickname };
+  }
+  return { status: "ready", userId: user.id, nickname, practiceSync: active.has("practice_sync") };
+}
+
+/** 구글 로그인 화면으로 이동합니다. 로그인 후 /auth/callback을 거쳐 next로 돌아옵니다. */
+export async function signInWithGoogle(next = "/") {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("로그인 기능이 설정되지 않았어요.");
+  const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}`;
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    // email 외에 이름·사진은 쓰지 않으므로 기본 범위만 요청합니다.
+    options: { redirectTo, scopes: "openid email" },
+  });
+  if (error) throw error;
+}
+
+export async function signOut() {
+  const supabase = getSupabase();
+  await supabase?.auth.signOut();
+}
+
+/** 첫 로그인: 필수 동의(서비스 이용, 만 14세 이상) + 선택 동의(연습 기록 저장) + 닉네임 저장 */
+export async function completeOnboarding(input: { nickname: string; practiceSync: boolean }) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("로그인 기능이 설정되지 않았어요.");
+  const { data: sessionData } = await supabase.auth.getSession();
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error("로그인이 풀렸어요. 다시 로그인해 주세요.");
+
+  const nickname = input.nickname.trim();
+  const problem = validateNickname(nickname);
+  if (problem) throw new Error(problem);
+
+  const { data: existing, error: readError } = await supabase
+    .from("consents")
+    .select("purpose")
+    .eq("user_id", userId)
+    .is("withdrawn_at", null);
+  if (readError) throw readError;
+  const active = new Set((existing ?? []).map((c) => c.purpose as string));
+
+  // user_id, agreed_at은 DB 기본값(auth.uid(), now())으로 채워집니다.
+  const toInsert: { purpose: string; version: string; age_confirmed: boolean }[] = [];
+  if (!active.has("service")) toInsert.push({ purpose: "service", version: PRIVACY_VERSION, age_confirmed: true });
+  if (input.practiceSync && !active.has("practice_sync"))
+    toInsert.push({ purpose: "practice_sync", version: PRIVACY_VERSION, age_confirmed: false });
+  if (toInsert.length) {
+    const { error } = await supabase.from("consents").insert(toInsert);
+    if (error) throw error;
+  }
+
+  // 프로필: 없으면 만들고, 있으면 닉네임만 바꿉니다 (id 컬럼은 수정 권한이 없어 upsert를 쓰지 않음).
+  const { data: profile, error: profileReadError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profileReadError) throw profileReadError;
+  const { error: profileError } = profile
+    ? await supabase.from("profiles").update({ nickname }).eq("id", userId)
+    : await supabase.from("profiles").insert({ id: userId, nickname });
+  if (profileError) throw profileError;
+}
+
+/** 연습 기록 저장 동의를 켜거나 철회합니다. 철회하면 저장된 기록도 즉시 삭제됩니다. */
+export async function setPracticeSyncConsent(enabled: boolean) {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("로그인 기능이 설정되지 않았어요.");
+
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const userId = sessionData.session?.user.id;
+  if (!userId) throw new Error("로그인이 풀렸어요. 다시 로그인해 주세요.");
+
+  if (enabled) {
+    const { data: existing, error: readError } = await supabase
+      .from("consents")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("purpose", "practice_sync")
+      .is("withdrawn_at", null)
+      .maybeSingle();
+    if (readError) throw readError;
+    if (existing) return;
+
+    const { error } = await supabase.from("consents").insert({
+      purpose: "practice_sync",
+      version: PRIVACY_VERSION,
+      age_confirmed: false,
+    });
+    if (error) throw error;
+    return;
+  }
+
+  const { error } = await supabase.rpc("withdraw_consent", { p_purpose: "practice_sync" });
+  if (error) throw error;
+}
+
+/** 외부 주소로 튕겨 나가지 않도록 같은 사이트 경로만 허용 */
+export function safeNext(next: string | null | undefined): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
+  return next;
+}
