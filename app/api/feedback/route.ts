@@ -2,9 +2,10 @@ import { countFillerWords } from "@/lib/analysis";
 import { groundFillerWordAdvice, normalizeFillerTerminology } from "@/lib/feedback-grounding";
 import { isFeedbackResponse, type FeedbackRequest, type FeedbackResponse } from "@/lib/feedback";
 import { isInterviewMode, isInterviewRole, isInterviewType } from "@/lib/interview-options";
-import { requestGeminiJson } from "@/lib/gemini-json";
+import { requestGeminiJsonQuick } from "@/lib/gemini-json";
 
-export const maxDuration = 250;
+// 기본 모델 8초 + flash-lite 7초에 여유를 둡니다.
+export const maxDuration = 30;
 
 const SYSTEM_PROMPT = `너는 한국어 면접 답변 코치다.
 각 답변이 해당 질문의 의도에 얼마나 맞는지 판단하고, 답변에서 확인되는 강점과 빠진 내용을 구체적으로 알려 준다.
@@ -56,6 +57,8 @@ const FEEDBACK_SCHEMA = {
   },
   required: ["summary", "items"],
 } as const;
+
+const AI_FEEDBACK_UNAVAILABLE = "AI 피드백을 잠시 쓸 수 없어요.";
 
 function jsonResponse(body: unknown, status = 200) {
   return Response.json(body, {
@@ -136,7 +139,7 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "질문 정보가 중복되어 있어요. 다시 시도해 주세요." }, 400);
   }
 
-  const generated = await requestGeminiJson({
+  const generated = await requestGeminiJsonQuick({
     instructions: SYSTEM_PROMPT,
     input: {
       role: body.role,
@@ -153,18 +156,8 @@ export async function POST(request: Request) {
     maxOutputTokens: 8192,
   });
   if (!generated.ok) {
-    const errors = {
-      missing_key: ["AI 피드백을 잠시 쓸 수 없어요", 503],
-      invalid_key: ["Gemini API 키를 확인해 주세요.", 500],
-      rate_limited: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
-      timeout: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
-      service_unavailable: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
-      unavailable: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
-      busy: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
-      invalid_output: ["AI 피드백 형식이 올바르지 않아요. 다시 시도해 주세요.", 502],
-    } as const;
-    const [message, status] = errors[generated.code];
-    return jsonResponse({ error: message }, status);
+    // 두 번 다 실패하면 이유와 상관없이 같은 안내를 보여 줍니다. 자세한 원인은 서버 로그에 남아요.
+    return jsonResponse({ error: AI_FEEDBACK_UNAVAILABLE }, generated.code === "invalid_key" ? 500 : 503);
   }
 
   const result = generated.value;

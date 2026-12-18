@@ -27,10 +27,9 @@ function formatDuration(seconds: number) {
   return `${seconds.toFixed(1)}초`;
 }
 
-function getErrorMessage(value: unknown) {
-  if (typeof value !== "object" || value === null || !("error" in value)) return null;
-  return typeof value.error === "string" ? value.error : null;
-}
+// 서버가 기본 모델과 flash-lite 모델로 두 번 시도한 뒤에도 실패하면 보여 주는 안내.
+const AI_FEEDBACK_UNAVAILABLE = "AI 피드백을 잠시 쓸 수 없어요.";
+const AI_FEEDBACK_LOADING = "AI가 답변을 분석하고 있어요";
 
 export default function InterviewReport({
   role,
@@ -265,26 +264,16 @@ export default function InterviewReport({
     const requestBody: FeedbackRequest = { role, type, mode, items: requestItems };
 
     try {
+      // 재시도는 서버가 맡습니다 (기본 모델 8초 → 실패 시 flash-lite 7초, 한 번만).
       const response = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
       });
+      const payload: unknown = await response.json().catch(() => undefined);
 
-      let payload: unknown;
-      try {
-        payload = await response.json();
-      } catch {
-        setFeedbackError("피드백 서버가 올바른 응답을 주지 않았어요. 잠시 후 다시 시도해 주세요.");
-        return;
-      }
-
-      if (!response.ok) {
-        setFeedbackError(getErrorMessage(payload) ?? "피드백을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.");
-        return;
-      }
-      if (!isFeedbackResponse(payload)) {
-        setFeedbackError("피드백 형식이 올바르지 않아요. 다시 요청해 주세요.");
+      if (!response.ok || !isFeedbackResponse(payload)) {
+        setFeedbackError(AI_FEEDBACK_UNAVAILABLE);
         return;
       }
 
@@ -303,7 +292,7 @@ export default function InterviewReport({
         }
       }
     } catch {
-      setFeedbackError("피드백 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+      setFeedbackError(AI_FEEDBACK_UNAVAILABLE);
     } finally {
       setLoadingFeedback(false);
     }
@@ -333,7 +322,9 @@ export default function InterviewReport({
             disabled={requestItems.length === 0 || requestTooLong || loadingFeedback}
             className="mt-3 rounded-lg bg-orange-600 px-4 py-2.5 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loadingFeedback ? "AI 피드백 분석 중…" : feedback ? "다시 분석하기" : "AI 피드백 받기"}
+            {loadingFeedback
+              ? `${AI_FEEDBACK_LOADING}…`
+              : feedback || feedbackError ? "다시 분석하기" : "AI 피드백 받기"}
           </button>
           {requestItems.length === 0 && (
             <p className="mt-2">분석할 답변이 없어 AI 피드백을 요청할 수 없어요.</p>
@@ -397,10 +388,28 @@ export default function InterviewReport({
           </p>
         )}
 
-        {feedbackError && (
-          <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-            {feedbackError}
+        {loadingFeedback && (
+          <p role="status" aria-live="polite" className="mt-4 rounded-lg bg-zinc-100 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+            {AI_FEEDBACK_LOADING}. 잠시만 기다려 주세요.
           </p>
+        )}
+
+        {feedbackError && !loadingFeedback && (
+          <div role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            <p>{feedbackError}</p>
+            {feedbackError === AI_FEEDBACK_UNAVAILABLE && (
+              <>
+                <p className="mt-1">아래 말버릇·말 속도 리포트는 그대로 볼 수 있어요.</p>
+                <button
+                  type="button"
+                  onClick={requestFeedback}
+                  className="mt-2 rounded-lg border border-red-300 bg-white px-3 py-1.5 font-semibold text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-transparent dark:text-red-200 dark:hover:bg-red-900"
+                >
+                  다시 분석하기
+                </button>
+              </>
+            )}
+          </div>
         )}
 
         {feedback && (

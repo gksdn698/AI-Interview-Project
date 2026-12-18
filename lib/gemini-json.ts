@@ -201,3 +201,45 @@ export async function requestGeminiJson(request: GeminiJsonRequest): Promise<Gem
 
   return { ok: false, code: "busy" };
 }
+
+const QUICK_PRIMARY_TIMEOUT_MS = 8_000;
+const QUICK_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const QUICK_FALLBACK_TIMEOUT_MS = 7_000;
+
+/**
+ * 사용자가 화면에서 기다리는 요청용: 최대 두 번만 시도합니다.
+ * 1) 기본 모델, 8초 제한
+ * 2) 실패하거나 혼잡(429·503)·시간 초과면 바로 flash-lite 모델로 한 번, 7초 제한
+ * API 키 문제는 다른 모델로 보내도 같으므로 다시 시도하지 않습니다.
+ */
+export async function requestGeminiJsonQuick(request: GeminiJsonRequest): Promise<GeminiJsonResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return { ok: false, code: "missing_key" };
+
+  const primaryResult = await requestGeminiModel(
+    request,
+    apiKey,
+    PRIMARY_GEMINI_MODEL,
+    QUICK_PRIMARY_TIMEOUT_MS,
+  );
+  if (primaryResult.ok || primaryResult.code === "invalid_key") return primaryResult;
+
+  console.warn("[Gemini] trying quick fallback model", {
+    primaryModel: PRIMARY_GEMINI_MODEL,
+    fallbackModel: QUICK_FALLBACK_MODEL,
+    code: primaryResult.code,
+  });
+  const fallbackResult = await requestGeminiModel(
+    request,
+    apiKey,
+    QUICK_FALLBACK_MODEL,
+    QUICK_FALLBACK_TIMEOUT_MS,
+  );
+  if (fallbackResult.ok || fallbackResult.code === "invalid_key") return fallbackResult;
+
+  console.error("[Gemini] quick fallback model failed", {
+    model: QUICK_FALLBACK_MODEL,
+    code: fallbackResult.code,
+  });
+  return { ok: false, code: "busy" };
+}
