@@ -15,6 +15,7 @@ import {
 } from "@/lib/questions";
 import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
 import { isPressureQuestionSet } from "@/lib/pressure-questions";
+import InterviewerAvatar from "./interviewer-avatar";
 import InterviewReport from "./interview-report";
 
 type InterviewSessionProps = {
@@ -116,6 +117,13 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   const question = sessionQuestions[currentIndex];
   const canUseSpeech = support?.supported === true && support.secureContext;
+  const interviewerStatus = listening
+    ? "답변을 듣고 있어요."
+    : speakingQuestion
+      ? "질문을 읽고 있어요."
+      : finishing
+        ? "답변을 정리하고 있어요."
+        : "편하게 답변해 주세요.";
 
   if (mode === "pressure" && pressureQuestionData === null) {
     return (
@@ -347,8 +355,36 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
       </div>
 
       <section className="mt-6 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950 sm:p-8">
-        <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>
-        <h1 className="mt-3 text-2xl font-bold leading-relaxed sm:text-3xl">{question.text}</h1>
+        <div className="flex items-center gap-3">
+          <div
+            className={`h-16 w-16 shrink-0 rounded-full bg-orange-50 p-1 shadow-sm transition-shadow dark:bg-orange-950 ${
+              listening ? "ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-zinc-950" : ""
+            }`}
+          >
+            <InterviewerAvatar />
+          </div>
+          <div className="min-w-0">
+            <p className="font-bold">면접관</p>
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-1 flex items-center gap-2 text-sm text-zinc-500"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${
+                  listening ? "animate-pulse bg-orange-500" : "bg-emerald-500"
+                }`}
+              />
+              {interviewerStatus}
+            </p>
+          </div>
+        </div>
+
+        <div className="relative mt-5 rounded-2xl rounded-tl-sm bg-zinc-50 p-5 dark:bg-zinc-900">
+          <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>
+          <h1 className="mt-2 text-2xl font-bold leading-relaxed sm:text-3xl">{question.text}</h1>
+        </div>
 
         <div className="mt-5">
           <button
