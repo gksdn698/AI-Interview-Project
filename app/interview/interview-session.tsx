@@ -410,20 +410,20 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
                 />
                 {interviewerStatus}
               </p>
-              <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="mt-5 flex justify-center -space-x-8 sm:-space-x-12">
                 {pressurePanelMembers.map((member, index) => {
                   const asksCurrentQuestion = index === activePanelIndex;
                   return (
                     <div
                       key={member.title}
-                      className={`rounded-2xl border px-1.5 py-3 text-center sm:px-3 ${
-                        asksCurrentQuestion
-                          ? "border-orange-300/60 bg-orange-400/10"
-                          : "border-white/10 bg-white/5"
+                      className={`relative w-28 shrink-0 text-center transition-transform sm:w-36 ${
+                        asksCurrentQuestion ? "z-20 scale-105" : "z-0"
                       }`}
                     >
                       <div
-                        className={`mx-auto h-20 w-20 rounded-full bg-white/90 p-1 shadow-md sm:h-24 sm:w-24 ${
+                        className={`mx-auto h-28 w-28 rounded-full border-[3px] bg-white/90 p-1.5 shadow-lg sm:h-36 sm:w-36 ${
+                          asksCurrentQuestion ? "border-orange-300" : "border-white/50"
+                        } ${
                           listening ? "ring-2 ring-orange-400 ring-offset-2 ring-offset-[#1f2d3d]" : ""
                         }`}
                       >
@@ -436,7 +436,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
                       <p className="mt-2 text-[11px] font-semibold leading-tight text-white sm:text-sm">
                         {member.title}
                       </p>
-                      <p className="mt-1 text-[10px] text-slate-400">
+                      <p className={`mt-1 text-[9px] sm:text-[10px] ${
+                        asksCurrentQuestion ? "text-orange-200" : "text-slate-400"
+                      }`}>
                         {asksCurrentQuestion ? "이번 질문 담당" : "면접 패널"}
                       </p>
                     </div>
