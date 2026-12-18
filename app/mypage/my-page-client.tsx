@@ -460,6 +460,9 @@ export default function MyPageClient() {
                   }
                 />
               </div>
+              <p className="mt-2 text-xs text-zinc-500">
+                말 속도와 말버릇은 음성 답변에서만 집계돼요. 타이핑 답변은 결과 화면에서만 말버릇 후보를 보여드려요.
+              </p>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <TrendChart
