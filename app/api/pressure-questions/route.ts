@@ -1,6 +1,8 @@
 import { isInterviewRole, isInterviewType } from "@/lib/interview-options";
 import { requestGeminiJson } from "@/lib/gemini-json";
 
+export const maxDuration = 250;
+
 const SYSTEM_PROMPT = `너는 한국어 면접 질문을 설계하는 면접관이다.
 선택된 직무와 면접 유형에 맞춰 압박면접에서 사용할 질문을 정확히 3개 만든다.
 지원자의 답변이나 개인 정보가 주어지지 않았으므로 특정 경험을 했다고 가정하지 않는다.
@@ -73,9 +75,11 @@ export async function POST(request: Request) {
     const errors = {
       missing_key: ["압박 질문을 만들려면 GEMINI_API_KEY를 서버 환경변수에 설정해야 해요.", 503],
       invalid_key: ["Gemini API 키를 확인해 주세요.", 500],
-      rate_limited: ["압박 질문을 잠시 만들 수 없어요. 잠시 후 다시 시도해 주세요.", 503],
-      timeout: ["AI가 질문을 준비하는 데 시간이 오래 걸려요. 다시 시도해 주세요.", 502],
-      unavailable: ["압박 질문을 준비하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.", 502],
+      rate_limited: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      timeout: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      service_unavailable: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      unavailable: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      busy: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
       invalid_output: ["AI가 올바른 형식의 질문을 만들지 못했어요. 다시 시도해 주세요.", 502],
     } as const;
     const [message, status] = errors[generated.code];

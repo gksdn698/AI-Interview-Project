@@ -3,7 +3,9 @@ type GeminiJsonFailureCode =
   | "invalid_key"
   | "rate_limited"
   | "timeout"
+  | "service_unavailable"
   | "unavailable"
+  | "busy"
   | "invalid_output";
 
 export type GeminiJsonResult =
@@ -17,8 +19,10 @@ type GeminiJsonRequest = {
   maxOutputTokens: number;
 };
 
-const GEMINI_MODEL = "gemini-3.8-flash";
+const PRIMARY_GEMINI_MODEL = "gemini-3.8-flash";
+const FALLBACK_GEMINI_MODEL = "gemini-3.6-flash";
 const GEMINI_TIMEOUT_MS = 45_000;
+const RETRY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -44,20 +48,16 @@ function isQuotaFailure(payload: unknown) {
   return error.includes("resource_exhausted") || error.includes("quota");
 }
 
-export async function requestGeminiJson({
-  instructions,
-  input,
-  schema,
-  maxOutputTokens,
-}: GeminiJsonRequest): Promise<GeminiJsonResult> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return { ok: false, code: "missing_key" };
-
+async function requestGeminiModel(
+  { instructions, input, schema, maxOutputTokens }: GeminiJsonRequest,
+  apiKey: string,
+  model: string,
+): Promise<GeminiJsonResult> {
   const startedAt = Date.now();
   let response: Response;
   try {
     response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
         headers: {
@@ -81,12 +81,12 @@ export async function requestGeminiJson({
     const timedOut = error instanceof Error && error.name === "TimeoutError";
     if (timedOut) {
       console.warn("[Gemini] request timed out", {
-        model: GEMINI_MODEL,
+        model,
         timeoutMs: GEMINI_TIMEOUT_MS,
       });
     } else {
       console.error("[Gemini] request failed before receiving a response", {
-        model: GEMINI_MODEL,
+        model,
         errorName: error instanceof Error ? error.name : "unknown",
       });
     }
@@ -96,17 +96,20 @@ export async function requestGeminiJson({
     };
   }
 
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    return { ok: false, code: response.ok ? "invalid_output" : "unavailable" };
-  }
-
   if (!response.ok) {
+    let payload: unknown = null;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      console.warn("[Gemini] error response was not valid JSON", {
+        model,
+        httpStatus: response.status,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+    }
     const apiError = isRecord(payload) && isRecord(payload.error) ? payload.error : null;
     console.error("[Gemini] API returned an error", {
-      model: GEMINI_MODEL,
+      model,
       httpStatus: response.status,
       apiStatus: apiError && typeof apiError.status === "string" ? apiError.status : undefined,
       apiCode: apiError && typeof apiError.code === "number" ? apiError.code : undefined,
@@ -114,11 +117,19 @@ export async function requestGeminiJson({
     });
     if (response.status === 429 || isQuotaFailure(payload)) return { ok: false, code: "rate_limited" };
     if (response.status === 401 || response.status === 403) return { ok: false, code: "invalid_key" };
+    if (response.status === 503) return { ok: false, code: "service_unavailable" };
     return { ok: false, code: "unavailable" };
   }
 
+  let payload: unknown;
+  try {
+    payload = await response.json();
+  } catch {
+    return { ok: false, code: "invalid_output" };
+  }
+
   console.info("[Gemini] response received", {
-    model: GEMINI_MODEL,
+    model,
     httpStatus: response.status,
     durationMs: Date.now() - startedAt,
   });
@@ -131,4 +142,45 @@ export async function requestGeminiJson({
   } catch {
     return { ok: false, code: "invalid_output" };
   }
+}
+
+function isRetryable(result: GeminiJsonResult) {
+  return !result.ok && (result.code === "service_unavailable" || result.code === "timeout");
+}
+
+function wait(milliseconds: number) {
+  return new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+}
+
+export async function requestGeminiJson(request: GeminiJsonRequest): Promise<GeminiJsonResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return { ok: false, code: "missing_key" };
+
+  let primaryResult = await requestGeminiModel(request, apiKey, PRIMARY_GEMINI_MODEL);
+  if (primaryResult.ok || !isRetryable(primaryResult)) return primaryResult;
+
+  for (const [index, delayMs] of RETRY_DELAYS_MS.entries()) {
+    console.warn("[Gemini] retrying transient failure", {
+      model: PRIMARY_GEMINI_MODEL,
+      retry: index + 1,
+      delayMs,
+      code: primaryResult.code,
+    });
+    await wait(delayMs);
+    primaryResult = await requestGeminiModel(request, apiKey, PRIMARY_GEMINI_MODEL);
+    if (primaryResult.ok || !isRetryable(primaryResult)) return primaryResult;
+  }
+
+  console.warn("[Gemini] primary retries exhausted; trying fallback model", {
+    primaryModel: PRIMARY_GEMINI_MODEL,
+    fallbackModel: FALLBACK_GEMINI_MODEL,
+  });
+  const fallbackResult = await requestGeminiModel(request, apiKey, FALLBACK_GEMINI_MODEL);
+  if (fallbackResult.ok) return fallbackResult;
+
+  console.error("[Gemini] fallback model failed", {
+    model: FALLBACK_GEMINI_MODEL,
+    code: fallbackResult.code,
+  });
+  return { ok: false, code: "busy" };
 }

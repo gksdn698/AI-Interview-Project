@@ -2,6 +2,8 @@ import { isFeedbackResponse, type FeedbackRequest, type FeedbackResponse } from 
 import { isInterviewMode, isInterviewRole, isInterviewType } from "@/lib/interview-options";
 import { requestGeminiJson } from "@/lib/gemini-json";
 
+export const maxDuration = 250;
+
 const SYSTEM_PROMPT = `너는 한국어 면접 답변 코치다.
 각 답변이 해당 질문의 의도에 얼마나 맞는지 판단하고, 답변에서 확인되는 강점과 빠진 내용을 구체적으로 알려 준다.
 답변 텍스트에 실제로 나타난 말버릇을 짚고, 이를 줄이는 구체적인 말하기 개선점을 제안한다.
@@ -142,9 +144,11 @@ export async function POST(request: Request) {
     const errors = {
       missing_key: ["AI 피드백을 잠시 쓸 수 없어요", 503],
       invalid_key: ["Gemini API 키를 확인해 주세요.", 500],
-      rate_limited: ["AI 피드백을 잠시 쓸 수 없어요", 503],
-      timeout: ["AI 피드백 응답이 늦어지고 있어요. 잠시 후 다시 시도해 주세요.", 502],
-      unavailable: ["Gemini에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.", 502],
+      rate_limited: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      timeout: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      service_unavailable: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      unavailable: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
+      busy: ["지금 AI 서버가 혼잡해요, 잠시 후 다시 시도해 주세요", 503],
       invalid_output: ["AI 피드백 형식이 올바르지 않아요. 다시 시도해 주세요.", 502],
     } as const;
     const [message, status] = errors[generated.code];
