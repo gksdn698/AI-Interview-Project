@@ -120,6 +120,16 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
     setSaving(true);
     try {
       const id = existing ? (await updatePost(existing.id, input), existing.id) : await createPost(input);
+      // Next.js가 이 화면 상태를 보관하므로, 다시 들어왔을 때 "저장하는 중"이나 이전 입력이 남지 않게 비웁니다.
+      setSaving(false);
+      setSubmitted(false);
+      if (!existing) {
+        setTitle("");
+        setBody("");
+        setInterviewRole("");
+        setInterviewType("");
+        setIsPinned(false);
+      }
       router.replace(`/community/post?id=${id}`);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");

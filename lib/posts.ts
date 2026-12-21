@@ -82,6 +82,11 @@ export function toPostRow(input: PostInput) {
   };
 }
 
+/** 화면에 보여 줄 작성자 이름. 공지사항은 관리자만 쓰므로 닉네임 대신 "관리자"로 보여 줍니다. */
+export function displayAuthor(post: { board: Board; authorNickname: string }): string {
+  return post.board === "notice" ? "관리자" : post.authorNickname;
+}
+
 /** 이 게시판에 글쓰기 버튼을 보여 줄지. 공지사항은 관리자만, 면접 후기는 가입을 마친 회원. */
 export function canWritePost(board: Board, viewer: PostViewer): boolean {
   if (!viewer) return false;

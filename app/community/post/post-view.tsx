@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Chip } from "@/app/community/board-list";
 import { CenterMessage, useCommunityViewer } from "@/app/community/community-shell";
 import { deletePost, formatPostDate, getPost, type Post } from "@/lib/community";
+import { AuthorName } from "@/app/community/board-list";
 import { BOARD_LABELS, canManagePost } from "@/lib/posts";
 
 type LoadState =
@@ -14,8 +15,14 @@ type LoadState =
   | { id: string; status: "error"; message: string };
 
 export default function PostView() {
-  const router = useRouter();
   const id = useSearchParams().get("id") ?? "";
+  if (!id) return <Missing />;
+  // Next.js가 화면 상태를 보관해 두었다가 다시 보여 주므로, 글이 바뀌면 key로 상태(삭제 확인 등)를 새로 시작합니다.
+  return <PostDetail key={id} id={id} />;
+}
+
+function PostDetail({ id }: { id: string }) {
+  const router = useRouter();
   const { viewer } = useCommunityViewer();
   const [state, setState] = useState<LoadState | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -23,7 +30,6 @@ export default function PostView() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!id) return;
     let alive = true;
     getPost(id)
       .then((post) => {
@@ -37,7 +43,6 @@ export default function PostView() {
     };
   }, [id]);
 
-  if (!id) return <Missing />;
   const current = state?.id === id ? state : null;
   if (!current) return <CenterMessage title="불러오는 중…" />;
   if (current.status === "missing") return <Missing />;
@@ -53,6 +58,9 @@ export default function PostView() {
     setDeleteError(null);
     try {
       await deletePost(post.id);
+      // 보관된 화면이 다시 보일 때 "지우는 중"이 남지 않도록 바로 되돌립니다.
+      setDeleting(false);
+      setConfirming(false);
       router.replace(`/community?board=${post.board}`);
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : "글을 지우지 못했어요.");
@@ -79,7 +87,7 @@ export default function PostView() {
         </div>
         <h1 className="mt-3 text-2xl font-bold leading-snug tracking-tight">{post.title}</h1>
         <p className="mt-2 text-sm text-zinc-500">
-          {post.authorNickname} · {formatPostDate(post.createdAt)}
+          <AuthorName post={post} /> · {formatPostDate(post.createdAt)}
           {edited && " · 수정됨"}
         </p>
 

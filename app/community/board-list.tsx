@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminBar, useCommunityViewer } from "@/app/community/community-shell";
 import { formatPostDate, listPosts, type Post } from "@/lib/community";
-import { BOARD_LABELS, BOARDS, canWritePost, isBoard, type Board } from "@/lib/posts";
+import { BOARD_LABELS, BOARDS, canWritePost, displayAuthor, isBoard, type Board } from "@/lib/posts";
 
 const BOARD_DESCRIPTIONS: Record<Board, string> = {
   notice: "take2 소식과 업데이트를 알려드려요.",
@@ -142,7 +142,7 @@ export default function BoardList() {
                     <span className="font-semibold">{post.title}</span>
                   </div>
                   <p className="mt-1 text-xs text-zinc-500">
-                    {post.authorNickname} · {formatPostDate(post.createdAt)}
+                    <AuthorName post={post} /> · {formatPostDate(post.createdAt)}
                     {viewer && post.authorId === viewer.userId && (
                       <span className="ml-2 font-semibold text-orange-700 dark:text-orange-300">내 글</span>
                     )}
@@ -167,6 +167,15 @@ export default function BoardList() {
         </div>
       )}
     </>
+  );
+}
+
+/** 작성자 이름. 공지사항은 "관리자" 배지로 보여 줍니다. */
+export function AuthorName({ post }: { post: Pick<Post, "board" | "authorNickname"> }) {
+  const name = displayAuthor(post);
+  if (post.board !== "notice") return <>{name}</>;
+  return (
+    <span className="rounded-full bg-[#1f2d3d] px-2 py-0.5 text-[11px] font-bold text-orange-200">{name}</span>
   );
 }
 
