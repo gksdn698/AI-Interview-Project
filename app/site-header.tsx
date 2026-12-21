@@ -49,9 +49,12 @@ const MENU: MenuGroup[] = [
   },
   {
     label: "이용 안내",
-    href: "/privacy",
-    match: (p) => p.startsWith("/privacy"),
-    items: [{ label: "개인정보 처리방침", href: "/privacy" }],
+    href: "/faq",
+    match: (p) => p.startsWith("/faq") || p.startsWith("/privacy"),
+    items: [
+      { label: "자주 묻는 질문", href: "/faq" },
+      { label: "개인정보 처리방침", href: "/privacy" },
+    ],
   },
 ];
 
@@ -64,7 +67,7 @@ const SWIPE_MIN = 60;
 /** 입력 칸이나 가로로 스크롤되는 영역에서 시작한 손가락 움직임은 메뉴 열기로 보지 않습니다. */
 function startsInScrollable(target: EventTarget | null): boolean {
   for (let el = target instanceof Element ? target : null; el && el !== document.body; el = el.parentElement) {
-    if (el.matches("input, textarea, select, [contenteditable='true']")) return true;
+    if (el.matches("input, textarea, select, [contenteditable='true'], [data-no-swipe]")) return true;
     const { overflowX } = getComputedStyle(el);
     if ((overflowX === "auto" || overflowX === "scroll") && el.scrollWidth > el.clientWidth) return true;
   }

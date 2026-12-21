@@ -206,39 +206,50 @@ const QUICK_PRIMARY_TIMEOUT_MS = 8_000;
 const QUICK_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const QUICK_FALLBACK_TIMEOUT_MS = 7_000;
 
+type QuickModels = { primaryModel?: string; fallbackModel?: string };
+
+/** 짧은 답이면 되는 요청(FAQ 챗봇)용: 빠른 flash-lite를 먼저, 실패하면 기본 모델. */
+export const FAST_FIRST_MODELS: QuickModels = {
+  primaryModel: QUICK_FALLBACK_MODEL,
+  fallbackModel: PRIMARY_GEMINI_MODEL,
+};
+
 /**
  * 사용자가 화면에서 기다리는 요청용: 최대 두 번만 시도합니다.
- * 1) 기본 모델, 8초 제한
- * 2) 실패하거나 혼잡(429·503)·시간 초과면 바로 flash-lite 모델로 한 번, 7초 제한
+ * 1) 기본 모델(primaryModel), 8초 제한
+ * 2) 실패하거나 혼잡(429·503)·시간 초과면 바로 다른 모델(fallbackModel, 기본은 flash-lite)로 한 번, 7초 제한
  * API 키 문제는 다른 모델로 보내도 같으므로 다시 시도하지 않습니다.
  */
-export async function requestGeminiJsonQuick(request: GeminiJsonRequest): Promise<GeminiJsonResult> {
+export async function requestGeminiJsonQuick(
+  request: GeminiJsonRequest,
+  { primaryModel = PRIMARY_GEMINI_MODEL, fallbackModel = QUICK_FALLBACK_MODEL }: QuickModels = {},
+): Promise<GeminiJsonResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return { ok: false, code: "missing_key" };
 
   const primaryResult = await requestGeminiModel(
     request,
     apiKey,
-    PRIMARY_GEMINI_MODEL,
+    primaryModel,
     QUICK_PRIMARY_TIMEOUT_MS,
   );
   if (primaryResult.ok || primaryResult.code === "invalid_key") return primaryResult;
 
   console.warn("[Gemini] trying quick fallback model", {
-    primaryModel: PRIMARY_GEMINI_MODEL,
-    fallbackModel: QUICK_FALLBACK_MODEL,
+    primaryModel,
+    fallbackModel,
     code: primaryResult.code,
   });
   const fallbackResult = await requestGeminiModel(
     request,
     apiKey,
-    QUICK_FALLBACK_MODEL,
+    fallbackModel,
     QUICK_FALLBACK_TIMEOUT_MS,
   );
   if (fallbackResult.ok || fallbackResult.code === "invalid_key") return fallbackResult;
 
   console.error("[Gemini] quick fallback model failed", {
-    model: QUICK_FALLBACK_MODEL,
+    model: fallbackModel,
     code: fallbackResult.code,
   });
   return { ok: false, code: "busy" };

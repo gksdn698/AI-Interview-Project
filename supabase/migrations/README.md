@@ -15,6 +15,7 @@
 | `20261221000200_company_reviews.sql` | 면접 후기를 회사별 후기로: 회사명·면접 본 달·단계·결과·난이도·받은 질문 칸, 기존 테스트 후기 삭제 |
 | `20261221000300_review_experience.sql` | 면접 후기 간소화: 면접 경험(긍정적/보통/부정적) 칸 추가, 받은 질문 칸 삭제, 후기 제목 자동 생성 |
 | `20261221000400_admin_audit_log.sql` | 관리자 활동 기록 `admin_audit_log`: 관리자 지정·해제, 관리자의 타인 글 수정·삭제. 1년 보유 후 자동 삭제 |
+| `20261221000500_faqs.sql` | 자주 묻는 질문 `faqs`(FAQ 챗봇의 답변 근거): 공개 FAQ는 누구나 읽기, 관리자만 관리, 기본 FAQ 11개 |
 
 Supabase 프로젝트 `take2`(서울 리전)에는 위 파일이 모두 적용되어 있습니다. 새 프로젝트는 대시보드에서 pg_cron을 켠 뒤 모든 파일을 날짜순으로 실행합니다.
 
@@ -27,6 +28,7 @@ Supabase 프로젝트 `take2`(서울 리전)에는 위 파일이 모두 적용�
 | `practice_sessions` | `id`, `user_id`, `role`, `interview_type`, `mode`, `question_count`, 분석 수치, `ai_feedback_summary`, `created_at` |
 | `practice_records` | `id`, `session_id`, `user_id`, `question_order`, `question_id`, `answer_mode`, 분석 수치, `question_text`, `answer_text`, `feedback`(JSON), `created_at` |
 | `admins` | `user_id`(Auth 사용자 id), `note`(메모), `created_at` |
+| `faqs` | `id`, `category`(이용 방법 / 면접 연습 / AI 피드백 / 계정·개인정보 / 커뮤니티), `question`(1~200자), `answer`(1~2000자), `sort_order`, `is_published`, `created_at`, `updated_at` |
 | `admin_audit_log` | `id`, `action`(`admin_grant` / `admin_revoke` / `post_update` / `post_delete`), `actor_id`, `via`, `target_user_id`, `post_id`, `board`, `created_at` |
 | `posts` | `id`, `board`(`notice` / `review`), `author_id`, `author_nickname`, `title`(1~100자), `body`(1~5000자), `is_pinned`, `created_at`, `updated_at`, 후기 칸: `company_name`(1~50자), `interview_role`, `interview_month`(매달 1일), `interview_stage`, `interview_result`, `difficulty`(1~5), `interview_experience`(긍정적/보통/부정적). 후기 `title`은 회사·면접 단계로 자동 생성 |
 
