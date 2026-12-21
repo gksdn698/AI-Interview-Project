@@ -18,6 +18,8 @@ export type AccountState =
       nickname: string;
       practiceSync: boolean;
       practiceContent: boolean;
+      /** 관리자 메뉴 표시용. 실제 권한은 DB의 RLS 정책(public.is_admin())이 확인합니다. */
+      isAdmin: boolean;
     };
 
 export const NICKNAME_MAX = 20;
@@ -38,9 +40,10 @@ export async function loadAccount(): Promise<AccountState> {
   const user = sessionData.session?.user;
   if (!user) return { status: "signed-out" };
 
-  const [profileRes, consentRes] = await Promise.all([
+  const [profileRes, consentRes, adminRes] = await Promise.all([
     supabase.from("profiles").select("nickname").eq("id", user.id).maybeSingle(),
     supabase.from("consents").select("purpose").eq("user_id", user.id).is("withdrawn_at", null),
+    supabase.rpc("is_admin"),
   ]);
   if (profileRes.error) throw profileRes.error;
   if (consentRes.error) throw consentRes.error;
@@ -57,6 +60,8 @@ export async function loadAccount(): Promise<AccountState> {
     nickname,
     practiceSync: active.has("practice_sync"),
     practiceContent: active.has("practice_content"),
+    // 관리자 확인이 실패해도(예: 마이그레이션 적용 전) 로그인은 그대로 두고 일반 사용자로 봅니다.
+    isAdmin: !adminRes.error && adminRes.data === true,
   };
 }
 

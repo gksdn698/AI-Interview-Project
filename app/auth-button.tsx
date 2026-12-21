@@ -65,6 +65,11 @@ export default function AuthButton() {
   return (
     <span className="flex items-center gap-2">
       <span className="text-xs text-slate-600 dark:text-zinc-300">{account.nickname}님</span>
+      {account.isAdmin && (
+        <span className="rounded-full bg-[#1f2d3d] px-2.5 py-1 text-[11px] font-bold text-orange-200 dark:bg-orange-950">
+          관리자
+        </span>
+      )}
       <Link href="/mypage" className={pill}>
         마이페이지
       </Link>
