@@ -5,11 +5,20 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AdminBar, useCommunityViewer } from "@/app/community/community-shell";
 import { formatPostDate, listPosts, type Post } from "@/lib/community";
-import { BOARD_LABELS, BOARDS, canWritePost, displayAuthor, isBoard, type Board } from "@/lib/posts";
+import {
+  BOARD_LABELS,
+  BOARDS,
+  canWritePost,
+  displayAuthor,
+  formatInterviewMonth,
+  isBoard,
+  type Board,
+  type InterviewResult,
+} from "@/lib/posts";
 
 const BOARD_DESCRIPTIONS: Record<Board, string> = {
   notice: "take2 소식과 업데이트를 알려드려요.",
-  review: "실제 면접과 연습 경험을 나눠요. 누구나 읽을 수 있어요.",
+  review: "회사별 실제 면접 후기예요. 어떤 질문을 받았는지 보고, 그 질문으로 바로 연습해 보세요.",
 };
 
 type ListState = { board: Board; posts: Post[]; page: number; hasMore: boolean };
@@ -122,7 +131,7 @@ export default function BoardList() {
           <div className="p-10 text-center">
             <p className="font-semibold">아직 글이 없어요.</p>
             <p className="mt-1 text-sm text-zinc-500">
-              {board === "review" ? "첫 면접 후기를 남겨 주세요." : "새 소식이 생기면 여기에 올라와요."}
+              {board === "review" ? "최근에 본 면접이 있다면 첫 후기를 남겨 주세요." : "새 소식이 생기면 여기에 올라와요."}
             </p>
           </div>
         ) : (
@@ -133,15 +142,34 @@ export default function BoardList() {
                   href={`/community/post?id=${post.id}`}
                   className={`block px-5 py-4 hover:bg-stone-50 dark:hover:bg-zinc-800 sm:px-6 ${post.isPinned ? "bg-orange-50/60 dark:bg-orange-950/30" : ""}`}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    {post.isPinned && (
-                      <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white">고정</span>
+                  {post.board === "review" ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-base font-bold">{post.companyName}</span>
+                        <span className="text-sm text-zinc-500">
+                          {[post.interviewRole, formatInterviewMonth(post.interviewMonth), post.interviewStage]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        {post.interviewResult && <ResultBadge result={post.interviewResult} />}
+                        {post.difficulty && <Difficulty value={post.difficulty} />}
+                        <span className="text-sm">{post.title}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {post.isPinned && (
+                        <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white">고정</span>
+                      )}
+                      <span className="font-semibold">{post.title}</span>
+                    </div>
+                  )}
+                  <p className="mt-1.5 text-xs text-zinc-500">
+                    {post.questions.length > 0 && (
+                      <span className="mr-2 font-semibold text-slate-700 dark:text-zinc-300">받은 질문 {post.questions.length}개</span>
                     )}
-                    {post.interviewRole && <Chip>{post.interviewRole}</Chip>}
-                    {post.interviewType && <Chip>{post.interviewType} 면접</Chip>}
-                    <span className="font-semibold">{post.title}</span>
-                  </div>
-                  <p className="mt-1 text-xs text-zinc-500">
                     <AuthorName post={post} /> · {formatPostDate(post.createdAt)}
                     {viewer && post.authorId === viewer.userId && (
                       <span className="ml-2 font-semibold text-orange-700 dark:text-orange-300">내 글</span>
@@ -176,6 +204,26 @@ export function AuthorName({ post }: { post: Pick<Post, "board" | "authorNicknam
   if (post.board !== "notice") return <>{name}</>;
   return (
     <span className="rounded-full bg-[#1f2d3d] px-2 py-0.5 text-[11px] font-bold text-orange-200">{name}</span>
+  );
+}
+
+const RESULT_STYLES: Record<InterviewResult, string> = {
+  합격: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  불합격: "bg-stone-100 text-stone-600 dark:bg-zinc-800 dark:text-zinc-300",
+  "결과 대기": "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+};
+
+export function ResultBadge({ result }: { result: InterviewResult }) {
+  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${RESULT_STYLES[result]}`}>{result}</span>;
+}
+
+/** 난이도 1~5를 별로 보여 줍니다. */
+export function Difficulty({ value }: { value: number }) {
+  return (
+    <span className="text-xs text-zinc-500" aria-label={`난이도 5점 중 ${value}점`}>
+      난이도 <span className="tracking-tight text-orange-500">{"★".repeat(value)}</span>
+      <span className="tracking-tight text-stone-300 dark:text-zinc-600">{"★".repeat(5 - value)}</span>
+    </span>
   );
 }
 

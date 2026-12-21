@@ -26,3 +26,8 @@ export function isInterviewType(value: unknown): value is InterviewType {
 export function isInterviewMode(value: unknown): value is InterviewMode {
   return value === "standard" || value === "pressure";
 }
+
+/** 커뮤니티 면접 후기의 질문으로 연습할 때, 질문을 현재 탭에 잠시 넘겨 두는 키. */
+export const CUSTOM_QUESTIONS_STORAGE_KEY = "take2-custom-questions";
+/** 후기 질문의 id 앞부분. 준비된 질문 은행의 id가 아니므로 연습 기록에 question_id로 저장하지 않습니다. */
+export const CUSTOM_QUESTION_ID_PREFIX = "custom-";

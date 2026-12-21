@@ -1,4 +1,5 @@
 import { countFillerWords, syllablesPerMinute, type FillerCounts } from "./analysis.ts";
+import { CUSTOM_QUESTION_ID_PREFIX } from "./interview-options.ts";
 import type { FeedbackResponse, QuestionFeedback } from "./feedback.ts";
 import type { InterviewMode, InterviewRole, InterviewType } from "./interview-options.ts";
 
@@ -87,7 +88,9 @@ export function buildPracticeRecordPayload(input: PracticeRecordInput): {
     return [
       {
         question_order: index + 1,
-        question_id: input.mode === "pressure" ? null : question.id,
+        // 압박 질문과 커뮤니티 후기 질문은 질문 은행에 없으므로 id를 저장하지 않습니다.
+        question_id:
+          input.mode === "pressure" || question.id.startsWith(CUSTOM_QUESTION_ID_PREFIX) ? null : question.id,
         question_text: input.includeContent ? question.text : null,
         answer_text: input.includeContent ? answer : null,
         feedback: input.includeContent ? feedback : null,

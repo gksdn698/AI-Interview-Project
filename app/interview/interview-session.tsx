@@ -13,7 +13,12 @@ import {
   type InterviewRole,
   type InterviewType,
 } from "@/lib/questions";
-import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
+import {
+  CUSTOM_QUESTIONS_STORAGE_KEY,
+  PRESSURE_QUESTIONS_STORAGE_KEY,
+  type InterviewMode,
+} from "@/lib/interview-options";
+import { parseCustomQuestionSet } from "@/lib/custom-practice";
 import { isPressureQuestionSet } from "@/lib/pressure-questions";
 import { type AnswerMode } from "@/lib/practice-records";
 import InterviewerAvatar, { PRESSURE_PANEL_MEMBERS } from "./interviewer-avatar";
@@ -24,6 +29,8 @@ type InterviewSessionProps = {
   type: InterviewType;
   mode: InterviewMode;
   questions: InterviewQuestion[];
+  /** 커뮤니티 면접 후기의 질문으로 연습 (sessionStorage에서 질문을 읽음) */
+  custom?: boolean;
 };
 
 let supportCache: SpeechSupport | null = null;
@@ -39,6 +46,16 @@ function getClientPressureQuestions() {
     return window.sessionStorage.getItem(PRESSURE_QUESTIONS_STORAGE_KEY);
   } catch {
     return null;
+  }
+}
+
+function getClientCustomQuestions() {
+  if (typeof window === "undefined") return null;
+  try {
+    // 저장된 값이 없을 때 null(=아직 읽는 중)과 구분하려고 빈 문자열을 돌려줍니다.
+    return window.sessionStorage.getItem(CUSTOM_QUESTIONS_STORAGE_KEY) ?? "";
+  } catch {
+    return "";
   }
 }
 
@@ -64,7 +81,7 @@ function combineAnswer(prefix: string, recognized: string) {
   return [prefix.trim(), recognized.trim()].filter(Boolean).join(" ");
 }
 
-export default function InterviewSession({ role, type, mode, questions }: InterviewSessionProps) {
+export default function InterviewSession({ role, type, mode, questions, custom = false }: InterviewSessionProps) {
   const support = useSyncExternalStore(subscribeToSupport, getClientSupport, getServerSupport);
   const pressureQuestionData = useSyncExternalStore(
     subscribeToPressureQuestions,
@@ -75,9 +92,22 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     () => parsePressureQuestions(pressureQuestionData, role, type),
     [pressureQuestionData, role, type],
   );
+  const customQuestionData = useSyncExternalStore(
+    subscribeToPressureQuestions,
+    getClientCustomQuestions,
+    getServerPressureQuestions,
+  );
+  const customSet = useMemo(
+    () => (custom ? parseCustomQuestionSet(customQuestionData || null) : null),
+    [custom, customQuestionData],
+  );
+  const customQuestions = useMemo(
+    () => (customSet ? customSet.questions.map((q) => ({ ...q, role, type }) as InterviewQuestion) : []),
+    [customSet, role, type],
+  );
   const sessionQuestions = useMemo(
-    () => (mode === "pressure" ? pressureQuestions : questions),
-    [mode, pressureQuestions, questions],
+    () => (mode === "pressure" ? pressureQuestions : custom ? customQuestions : questions),
+    [mode, pressureQuestions, custom, customQuestions, questions],
   );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
@@ -137,6 +167,30 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
           : finishing
             ? "답변을 정리하고 있어요."
             : "편하게 답변해 주세요.";
+
+  if (custom && customQuestionData === null) {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 py-12">
+        <p role="status" className="text-center text-zinc-600 dark:text-zinc-300">
+          후기 질문을 불러오는 중이에요…
+        </p>
+      </main>
+    );
+  }
+
+  if (custom && sessionQuestions.length === 0) {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-5 py-12">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
+          <h1 className="text-xl font-bold">후기 질문을 불러오지 못했어요.</h1>
+          <p className="mt-2 text-sm leading-6 text-zinc-500">커뮤니티의 면접 후기에서 연습을 다시 시작해 주세요.</p>
+          <Link href="/community?board=review" className="mt-5 inline-flex rounded-lg bg-orange-500 px-4 py-3 font-semibold text-white">
+            면접 후기로 가기
+          </Link>
+        </section>
+      </main>
+    );
+  }
 
   if (mode === "pressure" && pressureQuestionData === null) {
     return (
@@ -358,7 +412,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
               Interview Room
             </p>
             <p className="mt-1 text-xs text-zinc-500 sm:text-sm">
-              {role} · {type} · {mode === "pressure" ? "압박면접" : "일반 면접"}
+              {customSet
+                ? customSet.title
+                : `${role} · ${type} · ${mode === "pressure" ? "압박면접" : "일반 면접"}`}
             </p>
           </div>
         </header>

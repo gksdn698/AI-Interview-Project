@@ -12,6 +12,7 @@
 | `20261218000200_practice_content_history.sql` | 질문·답변·AI 피드백 별도 동의, 저장 컬럼, RLS 정책, 동의 철회 시 항목별 삭제 |
 | `20261221000000_admins.sql` | 관리자 목록 `admins`, 관리자 확인 함수 `is_admin()` |
 | `20261221000100_posts.sql` | 커뮤니티 글 `posts`(공지사항·면접 후기), 회원 확인 함수 `is_member()`, 작성자 닉네임 자동 반영, RLS 정책 |
+| `20261221000200_company_reviews.sql` | 면접 후기를 회사별 후기로: 회사명·면접 본 달·단계·결과·난이도·받은 질문 칸, 기존 테스트 후기 삭제 |
 
 Supabase 프로젝트 `take2`(서울 리전)에는 위 파일이 모두 적용되어 있습니다. 새 프로젝트는 대시보드에서 pg_cron을 켠 뒤 모든 파일을 날짜순으로 실행합니다.
 
@@ -24,7 +25,7 @@ Supabase 프로젝트 `take2`(서울 리전)에는 위 파일이 모두 적용�
 | `practice_sessions` | `id`, `user_id`, `role`, `interview_type`, `mode`, `question_count`, 분석 수치, `ai_feedback_summary`, `created_at` |
 | `practice_records` | `id`, `session_id`, `user_id`, `question_order`, `question_id`, `answer_mode`, 분석 수치, `question_text`, `answer_text`, `feedback`(JSON), `created_at` |
 | `admins` | `user_id`(Auth 사용자 id), `note`(메모), `created_at` |
-| `posts` | `id`, `board`(`notice` / `review`), `author_id`, `author_nickname`, `title`(1~100자), `body`(1~5000자), `interview_role`, `interview_type`, `is_pinned`, `created_at`, `updated_at` |
+| `posts` | `id`, `board`(`notice` / `review`), `author_id`, `author_nickname`, `title`(1~100자), `body`(1~5000자), `is_pinned`, `created_at`, `updated_at`, 후기 칸: `company_name`(1~50자), `interview_role`, `interview_month`(매달 1일), `interview_stage`, `interview_result`, `difficulty`(1~5), `questions`(최대 5개) |
 
 ## 규칙
 

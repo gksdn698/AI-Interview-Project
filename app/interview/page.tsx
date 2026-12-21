@@ -28,7 +28,9 @@ function SelectionMessage({ children }: { children: React.ReactNode }) {
 async function InterviewContent({
   searchParams,
 }: Pick<PageProps<"/interview">, "searchParams">) {
-  const { role, type, mode, session } = await searchParams;
+  const { role, type, mode, session, source } = await searchParams;
+  // source=custom: 커뮤니티 면접 후기의 질문으로 연습 (질문은 현재 탭의 sessionStorage에 있음)
+  const custom = source === "custom";
 
   const interviewMode: InterviewMode | undefined =
     mode === undefined ? "standard" : isInterviewMode(mode) ? mode : undefined;
@@ -37,8 +39,12 @@ async function InterviewContent({
     return <SelectionMessage>직무와 면접 유형을 다시 선택해 주세요.</SelectionMessage>;
   }
 
-  const questions = interviewMode === "standard" ? getQuestions(role, type) : [];
-  if (interviewMode === "standard" && questions.length === 0) {
+  if (custom && interviewMode !== "standard") {
+    return <SelectionMessage>후기 질문 연습은 일반 면접으로만 할 수 있어요.</SelectionMessage>;
+  }
+
+  const questions = interviewMode === "standard" && !custom ? getQuestions(role, type) : [];
+  if (interviewMode === "standard" && !custom && questions.length === 0) {
     return <SelectionMessage>선택한 조건에 맞는 질문이 아직 준비되지 않았어요.</SelectionMessage>;
   }
 
@@ -49,6 +55,7 @@ async function InterviewContent({
       type={type}
       mode={interviewMode}
       questions={questions}
+      custom={custom}
     />
   );
 }

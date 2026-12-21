@@ -2,8 +2,20 @@
 // 권한은 DB의 RLS 정책이 최종 판단합니다. 규칙과 벨리데이션은 lib/posts.ts에 있습니다.
 
 import { getSupabase } from "@/lib/supabase";
-import { isInterviewRole, isInterviewType, type InterviewRole, type InterviewType } from "@/lib/interview-options";
-import { hasPostErrors, isBoard, toPostRow, validatePost, type Board, type PostInput } from "@/lib/posts";
+import {
+  hasPostErrors,
+  isBoard,
+  isInterviewResult,
+  isInterviewStage,
+  isReviewRole,
+  toPostRow,
+  validatePost,
+  type Board,
+  type InterviewResult,
+  type InterviewStage,
+  type PostInput,
+  type ReviewRole,
+} from "@/lib/posts";
 
 export const POSTS_PAGE_SIZE = 20;
 
@@ -14,15 +26,22 @@ export type Post = {
   authorNickname: string;
   title: string;
   body: string;
-  interviewRole: InterviewRole | null;
-  interviewType: InterviewType | null;
   isPinned: boolean;
+  // 면접 후기
+  companyName: string | null;
+  interviewRole: ReviewRole | null;
+  /** "YYYY-MM-01" */
+  interviewMonth: string | null;
+  interviewStage: InterviewStage | null;
+  interviewResult: InterviewResult | null;
+  difficulty: number | null;
+  questions: string[];
   createdAt: string;
   updatedAt: string;
 };
 
 const POST_COLUMNS =
-  "id, board, author_id, author_nickname, title, body, interview_role, interview_type, is_pinned, created_at, updated_at";
+  "id, board, author_id, author_nickname, title, body, is_pinned, created_at, updated_at, company_name, interview_role, interview_month, interview_stage, interview_result, difficulty, questions";
 
 function parsePost(row: unknown): Post | null {
   if (typeof row !== "object" || row === null) return null;
@@ -46,9 +65,14 @@ function parsePost(row: unknown): Post | null {
     authorNickname: r.author_nickname,
     title: r.title,
     body: r.body,
-    interviewRole: isInterviewRole(r.interview_role) ? r.interview_role : null,
-    interviewType: isInterviewType(r.interview_type) ? r.interview_type : null,
     isPinned: r.is_pinned === true,
+    companyName: typeof r.company_name === "string" ? r.company_name : null,
+    interviewRole: isReviewRole(r.interview_role) ? r.interview_role : null,
+    interviewMonth: typeof r.interview_month === "string" ? r.interview_month : null,
+    interviewStage: isInterviewStage(r.interview_stage) ? r.interview_stage : null,
+    interviewResult: isInterviewResult(r.interview_result) ? r.interview_result : null,
+    difficulty: typeof r.difficulty === "number" ? r.difficulty : null,
+    questions: Array.isArray(r.questions) ? r.questions.filter((q): q is string => typeof q === "string") : [],
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
