@@ -6,7 +6,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import AuthButton, { GoogleMark } from "@/app/auth-button";
+import { GoogleMark } from "@/app/auth-button";
 import { signInWithGoogle } from "@/lib/account";
 import { useAccount } from "@/lib/use-account";
 
@@ -36,15 +36,8 @@ export default function SignupPage() {
   }
 
   return (
-    <main className="min-h-screen w-full bg-[#f3f0e9] px-5 py-7 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 sm:px-8 sm:py-10">
+    <main className="w-full flex-1 bg-[#f3f0e9] px-5 py-7 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-5xl">
-        <header className="flex items-center justify-between gap-4">
-          <Link href="/" className="text-2xl font-black tracking-tight text-orange-600">
-            take2
-          </Link>
-          <AuthButton />
-        </header>
-
         <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
           <section className="relative isolate overflow-hidden rounded-[2rem] bg-[#1f2d3d] px-6 py-7 text-white shadow-xl shadow-slate-900/10 sm:px-10 sm:py-10">
             <div aria-hidden="true" className="absolute -right-20 -top-24 h-72 w-72 rounded-full border border-white/10" />

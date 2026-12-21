@@ -1,9 +1,7 @@
 "use client";
 
-// 커뮤니티 화면 공통 틀: 헤더, 본문 폭, 보는 사람(회원·관리자) 정보.
+// 커뮤니티 화면 공통 틀: 본문 폭, 보는 사람(회원·관리자) 정보.
 
-import Link from "next/link";
-import AuthButton from "@/app/auth-button";
 import { useAccount } from "@/lib/use-account";
 import type { AccountState } from "@/lib/account";
 import type { PostViewer } from "@/lib/posts";
@@ -20,24 +18,8 @@ export function useCommunityViewer() {
 
 export default function CommunityShell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-screen w-full bg-[#f3f0e9] px-5 py-7 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 sm:px-8 sm:py-10">
+    <main className="w-full flex-1 bg-[#f3f0e9] px-5 py-7 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-4xl">
-        <header className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-5">
-            <Link href="/" className="text-2xl font-black tracking-tight text-orange-600">
-              take2
-            </Link>
-            <nav className="flex items-center gap-4 text-sm font-semibold text-slate-600 dark:text-zinc-300">
-              <Link href="/" className="hover:text-orange-600">
-                면접 연습
-              </Link>
-              <Link href="/community" className="text-orange-600">
-                커뮤니티
-              </Link>
-            </nav>
-          </div>
-          <AuthButton />
-        </header>
         {children}
       </div>
     </main>

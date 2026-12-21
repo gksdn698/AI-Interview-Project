@@ -360,10 +360,7 @@ export default function MyPageClient() {
     <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8 sm:px-8 sm:py-12">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link href="/" className="text-sm font-semibold text-orange-700 dark:text-orange-300">
-            ← take2
-          </Link>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight">마이페이지</h1>
+          <h1 className="text-3xl font-bold tracking-tight">마이페이지</h1>
           <p className="mt-2 text-sm text-zinc-500">{account.nickname}님의 면접 연습 기록</p>
         </div>
         <Link href="/" className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold dark:border-zinc-700">

@@ -6,7 +6,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import AuthButton from "@/app/auth-button";
 import {
   checkLocalProcessing,
   createRecorder,
@@ -205,15 +204,8 @@ export default function SpeechTestPage() {
   const statusText = listening ? "듣고 있어요" : finishing ? "마무리하는 중…" : result ? "점검 완료" : "준비됐어요";
 
   return (
-    <main className="min-h-screen w-full bg-[#f3f0e9] px-5 py-7 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 sm:px-8 sm:py-10">
+    <main className="w-full flex-1 bg-[#f3f0e9] px-5 py-7 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 sm:px-8 sm:py-10">
       <div className="mx-auto max-w-3xl">
-        <header className="flex items-center justify-between gap-4">
-          <Link href="/" className="text-2xl font-black tracking-tight text-orange-600">
-            take2
-          </Link>
-          <AuthButton />
-        </header>
-
         <div className="mt-8">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-600">Mic check</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">마이크 점검</h1>
