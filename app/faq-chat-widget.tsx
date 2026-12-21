@@ -1,6 +1,6 @@
 "use client";
 
-// 오른쪽 아래에 떠 있는 FAQ 챗봇 버튼. 면접 진행 화면과 /faq(화면 안에 챗봇이 있음)에서는 보이지 않습니다.
+// 오른쪽 아래에 떠 있는 FAQ 챗봇 버튼. 면접 진행 화면과 /faq(같은 FAQ 목록이 화면에 있음)에서는 보이지 않습니다.
 
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -32,8 +32,8 @@ export default function FaqChatWidget() {
         >
           <header className="flex shrink-0 items-center justify-between bg-[#1f2d3d] px-4 py-3 text-white">
             <div>
-              <p className="text-sm font-bold">무엇이든 물어보세요</p>
-              <p className="text-[11px] text-slate-300">FAQ에 있는 내용으로 답해요</p>
+              <p className="text-sm font-bold">자주 묻는 질문</p>
+              <p className="text-[11px] text-slate-300">궁금한 질문을 눌러 보세요</p>
             </div>
             <button
               type="button"
@@ -47,7 +47,7 @@ export default function FaqChatWidget() {
             </button>
           </header>
           <div className="min-h-0 flex-1">
-            <FaqChat compact onNavigate={() => setOpen(false)} />
+            <FaqChat onNavigate={() => setOpen(false)} />
           </div>
         </section>
       )}

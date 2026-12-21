@@ -6,7 +6,8 @@ export const metadata: Metadata = {
   title: "개인정보 처리방침 | take2",
 };
 
-// 내용을 바꾸면 lib/account.ts의 PRIVACY_VERSION을 올려 다시 동의를 받습니다.
+// 내용을 바꾸면 lib/account.ts의 PRIVACY_VERSION을 올립니다. 새로 동의하는 회원의 동의 기록에 이 버전이 남습니다.
+// 기존 회원에게 다시 동의를 받지는 않으므로, 수집 항목이 늘어나는 변경은 공지사항으로 알리고 필요하면 별도 동의를 받습니다.
 export default function PrivacyPage() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 text-[15px] leading-7">
@@ -91,7 +92,7 @@ export default function PrivacyPage() {
           </tr>
           <tr className="border-b border-zinc-200 dark:border-zinc-800">
             <td className="py-2 pr-3">Vercel Inc.</td>
-            <td className="py-2 pr-3">웹사이트 호스팅, AI 피드백·FAQ 챗봇 요청 전달(답변과 질문이 거쳐 가며 저장하지 않음)</td>
+            <td className="py-2 pr-3">웹사이트 호스팅, AI 피드백 요청 전달(답변 텍스트가 거쳐 가며 저장하지 않음)</td>
             <td className="py-2">미국</td>
           </tr>
         </tbody>
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
 
       <h2 className="mt-8 text-lg font-bold">4. 국외 이전</h2>
       <p className="mt-2">
-        AI 피드백이나 FAQ 챗봇을 쓰면 아래와 같이 개인정보가 국외로 이전될 수 있습니다. 로그인 여부와 관계없이 해당됩니다.
+        AI 피드백을 쓰면 아래와 같이 개인정보가 국외로 이전됩니다. 로그인 여부와 관계없이 해당됩니다.
       </p>
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
         <dt className="font-semibold">이전받는 자</dt>
@@ -107,11 +108,11 @@ export default function PrivacyPage() {
         <dt className="font-semibold">이전 국가</dt>
         <dd>미국 등 Google 데이터센터가 있는 국가</dd>
         <dt className="font-semibold">이전 시기·방법</dt>
-        <dd>AI 피드백을 요청하거나 FAQ 챗봇에 질문할 때마다 HTTPS로 전송</dd>
+        <dd>AI 피드백을 요청할 때마다 HTTPS로 전송</dd>
         <dt className="font-semibold">이전 항목</dt>
-        <dd>면접 질문과 답변 텍스트, FAQ 챗봇에 입력한 질문 (음성, 이메일, 닉네임은 보내지 않음)</dd>
+        <dd>면접 질문과 답변 텍스트 (음성, 이메일, 닉네임은 보내지 않음)</dd>
         <dt className="font-semibold">이전 목적</dt>
-        <dd>답변 피드백 생성, FAQ에서 답 찾기</dd>
+        <dd>답변 피드백 생성</dd>
         <dt className="font-semibold">보유 기간</dt>
         <dd>
           Google의 Gemini API 이용약관에 따름. take2는 무료 등급을 쓰므로 입력과 출력이 Google의 제품 개선에 사용되고 사람이
@@ -119,7 +120,7 @@ export default function PrivacyPage() {
         </dd>
         <dt className="font-semibold">거부 방법</dt>
         <dd>
-          AI 피드백을 요청하지 않거나 FAQ 챗봇을 쓰지 않으면 이전되지 않습니다. 거부해도 면접 연습, 기본 말버릇 리포트, FAQ 목록은 그대로 쓸 수 있습니다. FAQ 챗봇에 입력한 질문은 저장하지 않습니다. 실명이나
+          AI 피드백을 요청하지 않으면 이전되지 않습니다. 거부해도 면접 연습과 기본 말버릇 리포트는 그대로 쓸 수 있습니다. FAQ 챗봇은 미리 적어 둔 답을 보여 주기만 해서 아무것도 전송하지 않습니다. 실명이나
           연락처 같은 개인정보는 답변에 넣지 마세요.
         </dd>
       </dl>

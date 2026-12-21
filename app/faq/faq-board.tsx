@@ -1,10 +1,9 @@
 "use client";
 
-// /faq: FAQ 챗봇, 검색, 분류별 FAQ 목록. 관리자는 여기서 FAQ를 추가·수정·숨김·삭제합니다.
+// /faq: 검색과 분류별 FAQ 목록. 관리자는 여기서 FAQ를 추가·수정·숨김·삭제합니다.
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import FaqChat from "@/app/faq-chat";
 import { AdminBar, useCommunityViewer } from "@/app/community/community-shell";
 import {
   FAQ_ANSWER_MAX,
@@ -79,12 +78,12 @@ export default function FaqBoard() {
       <div className="mt-8">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-orange-600">Help center</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">자주 묻는 질문</h1>
-        <p className="mt-2 text-sm text-zinc-500">챗봇에게 물어보거나, 아래 목록에서 찾아보세요.</p>
+        <p className="mt-2 text-sm text-zinc-500">질문을 누르면 답이 펼쳐져요. 다른 화면에서는 오른쪽 아래 [궁금한 점] 버튼으로도 볼 수 있어요.</p>
       </div>
 
       {isAdmin && (
         <AdminBar>
-          FAQ를 추가·수정·숨김·삭제할 수 있어요. 챗봇은 공개된 FAQ로만 답해요.
+          FAQ를 추가·수정·숨김·삭제할 수 있어요. 공개한 FAQ는 챗봇 버튼에도 바로 나와요.
           <button
             type="button"
             onClick={() => setEditing("new")}
@@ -94,17 +93,6 @@ export default function FaqBoard() {
           </button>
         </AdminBar>
       )}
-
-      <section className="mt-5 overflow-hidden rounded-[2rem] border border-stone-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex items-center gap-3 bg-[#1f2d3d] px-5 py-3.5 text-white">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-orange-500 text-xs font-black">t2</span>
-          <div>
-            <p className="text-sm font-bold">FAQ 챗봇</p>
-            <p className="text-[11px] text-slate-300">아래 FAQ에 있는 내용으로만 답해요</p>
-          </div>
-        </div>
-        <FaqChat onNavigate={openFaq} />
-      </section>
 
       {editing === "new" && (
         <FaqForm
@@ -139,7 +127,7 @@ export default function FaqBoard() {
         </p>
       ) : groups.length === 0 ? (
         <p className="mt-4 rounded-[2rem] border border-stone-200 bg-white p-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
-          {query ? "검색 결과가 없어요. 챗봇에게 물어보세요." : "아직 FAQ가 없어요."}
+          {query ? "검색 결과가 없어요. 다른 낱말로 찾아보세요." : "아직 FAQ가 없어요."}
         </p>
       ) : (
         <div className="mt-4 space-y-6">
