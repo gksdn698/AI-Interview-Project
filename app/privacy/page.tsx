@@ -52,7 +52,7 @@ export default function PrivacyPage() {
           </tr>
           <tr className="border-t border-zinc-200 dark:border-zinc-800">
             <td className="py-2 pr-3">게시판 이용 시</td>
-            <td className="py-2 pr-3">작성한 글(제목, 내용), 면접 후기 항목(회사명, 지원 직무, 면접 본 달, 면접 단계, 결과, 난이도, 받은 질문), 작성 시각, 닉네임</td>
+            <td className="py-2 pr-3">작성한 글(제목, 내용), 면접 후기 항목(회사명, 지원 직무, 면접 본 달, 면접 단계, 결과, 면접 경험, 난이도), 작성 시각, 닉네임</td>
             <td className="py-2 pr-3">커뮤니티 게시판(공지사항, 면접 후기)에 글 공개</td>
             <td className="py-2">글을 지우거나 회원 탈퇴 시 즉시 삭제</td>
           </tr>

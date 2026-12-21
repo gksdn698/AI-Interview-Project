@@ -5,7 +5,7 @@
 import { getSupabase } from "@/lib/supabase";
 
 /** 개인정보 처리방침 버전. /privacy 내용을 바꾸면 올리고, 다시 동의를 받습니다. */
-export const PRIVACY_VERSION = "2026-12-v4";
+export const PRIVACY_VERSION = "2026-12-v5";
 
 export type AccountState =
   | { status: "loading" }

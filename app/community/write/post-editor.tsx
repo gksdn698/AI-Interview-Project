@@ -12,17 +12,17 @@ import {
   canWritePost,
   COMPANY_NAME_MAX,
   hasPostErrors,
+  INTERVIEW_EXPERIENCES,
   INTERVIEW_MONTH_MIN,
   INTERVIEW_RESULTS,
   INTERVIEW_STAGES,
   isBoard,
   POST_BODY_MAX,
   POST_TITLE_MAX,
-  REVIEW_QUESTION_MAX,
-  REVIEW_QUESTIONS_MAX,
   REVIEW_ROLES,
   validatePost,
   type Board,
+  type InterviewExperience,
   type InterviewResult,
   type InterviewStage,
   type PostField,
@@ -111,7 +111,9 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
   const [interviewStage, setInterviewStage] = useState<InterviewStage | "">(existing?.interviewStage ?? "");
   const [interviewResult, setInterviewResult] = useState<InterviewResult | "">(existing?.interviewResult ?? "");
   const [difficulty, setDifficulty] = useState<number | null>(existing?.difficulty ?? null);
-  const [questions, setQuestions] = useState<string[]>(existing?.questions.length ? existing.questions : [""]);
+  const [interviewExperience, setInterviewExperience] = useState<InterviewExperience | "">(
+    existing?.interviewExperience ?? "",
+  );
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -127,14 +129,13 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
     interviewStage: interviewStage || null,
     interviewResult: interviewResult || null,
     difficulty,
-    questions,
+    interviewExperience: interviewExperience || null,
   };
   const errors = validatePost(input);
   const overLimit: Partial<Record<PostField, boolean>> = {
     title: title.trim().length > POST_TITLE_MAX,
     body: body.trim().length > POST_BODY_MAX,
     companyName: companyName.trim().length > COMPANY_NAME_MAX,
-    questions: questions.some((q) => q.trim().length > REVIEW_QUESTION_MAX),
   };
   // 처음부터 빨간 안내를 띄우지 않고, 한 번 저장을 눌렀거나 길이를 넘었을 때만 보여 줍니다.
   const show = (field: PostField) => (errors[field] && (submitted || overLimit[field]) ? errors[field] : null);
@@ -151,7 +152,7 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
     setInterviewStage("");
     setInterviewResult("");
     setDifficulty(null);
-    setQuestions([""]);
+    setInterviewExperience("");
   }
 
   async function submit(e: React.FormEvent) {
@@ -193,7 +194,7 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
           {existing ? "글 고치기" : board === "notice" ? "공지 쓰기" : "면접 후기 쓰기"}
         </h1>
         {isReview && !existing && (
-          <p className="mt-2 text-sm text-zinc-500">실제로 본 회사 면접 경험을 나눠 주세요. 받은 질문은 다른 사람이 바로 연습할 수 있어요.</p>
+          <p className="mt-2 text-sm text-zinc-500">실제로 본 회사 면접 경험을 나눠 주세요. 제목은 회사와 면접 단계로 자동으로 만들어져요.</p>
         )}
       </div>
 
@@ -310,6 +311,27 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
               </fieldset>
               <fieldset>
                 <legend className="text-sm font-semibold">
+                  면접 경험 <span className="font-normal text-zinc-500">(선택)</span>
+                </legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {INTERVIEW_EXPERIENCES.map((x) => (
+                    <button
+                      key={x}
+                      type="button"
+                      aria-pressed={interviewExperience === x}
+                      onClick={() => setInterviewExperience(interviewExperience === x ? "" : x)}
+                      className={pill(interviewExperience === x)}
+                    >
+                      {x}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+
+            <div>
+              <fieldset>
+                <legend className="text-sm font-semibold">
                   난이도 <span className="font-normal text-zinc-500">(선택, 1 쉬움 ~ 5 어려움)</span>
                 </legend>
                 <div className="mt-2 flex gap-2">
@@ -321,7 +343,7 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
                       aria-label={`난이도 ${n}`}
                       onClick={() => setDifficulty(difficulty === n ? null : n)}
                       className={`h-10 w-10 rounded-full border text-sm font-bold ${
-                        difficulty !== null && n <= difficulty
+                        difficulty === n
                           ? "border-orange-500 bg-orange-500 text-white"
                           : "border-stone-300 bg-white text-slate-500 hover:bg-stone-50 dark:border-zinc-700 dark:bg-zinc-900"
                       }`}
@@ -335,69 +357,26 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
           </>
         )}
 
-        <div>
-          <div className="flex items-baseline justify-between">
-            <FieldLabel htmlFor="post-title" required={isReview}>
-              {isReview ? "한 줄 요약" : "제목"}
-            </FieldLabel>
-            <Counter value={title.trim().length} max={POST_TITLE_MAX} />
-          </div>
-          <input
-            id="post-title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={POST_TITLE_MAX + 20}
-            placeholder={board === "notice" ? "예: 압박 면접 모드가 업데이트됐어요" : "예: 실시간 코딩과 프로젝트 질문 위주였어요"}
-            aria-invalid={Boolean(show("title"))}
-            aria-describedby="post-title-error"
-            className={`${inputClass} ${borderFor("title")}`}
-          />
-          <FieldError id="post-title-error" message={show("title")} />
-        </div>
-
-        {isReview && (
-          <fieldset>
+        {!isReview && (
+          <div>
             <div className="flex items-baseline justify-between">
-              <legend className="text-sm font-semibold">
-                받은 질문 <span className="font-normal text-zinc-500">(선택, 최대 {REVIEW_QUESTIONS_MAX}개)</span>
-              </legend>
+              <FieldLabel htmlFor="post-title" required>
+                제목
+              </FieldLabel>
+              <Counter value={title.trim().length} max={POST_TITLE_MAX} />
             </div>
-            <ol className="mt-2 space-y-2">
-              {questions.map((q, index) => (
-                <li key={index} className="flex items-center gap-2">
-                  <span className="w-7 shrink-0 text-sm font-bold text-orange-600">Q{index + 1}</span>
-                  <input
-                    value={q}
-                    onChange={(e) => setQuestions(questions.map((old, i) => (i === index ? e.target.value : old)))}
-                    maxLength={REVIEW_QUESTION_MAX + 20}
-                    placeholder={index === 0 ? "예: 최근 프로젝트에서 가장 어려웠던 문제는?" : "질문을 적어 주세요"}
-                    aria-label={`받은 질문 ${index + 1}`}
-                    className={`${inputClass} mt-0 ${q.trim().length > REVIEW_QUESTION_MAX ? "border-red-400" : "border-stone-300 dark:border-zinc-700"}`}
-                  />
-                  {questions.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setQuestions(questions.filter((_, i) => i !== index))}
-                      aria-label={`${index + 1}번째 질문 지우기`}
-                      className="shrink-0 rounded-full px-2 py-1 text-lg leading-none text-zinc-400 hover:bg-stone-100 hover:text-zinc-600 dark:hover:bg-zinc-800"
-                    >
-                      ×
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {questions.length < REVIEW_QUESTIONS_MAX && (
-              <button
-                type="button"
-                onClick={() => setQuestions([...questions, ""])}
-                className="mt-2 ml-9 text-sm font-semibold text-orange-700 hover:underline dark:text-orange-300"
-              >
-                + 질문 추가
-              </button>
-            )}
-            <FieldError message={show("questions")} />
-          </fieldset>
+            <input
+              id="post-title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={POST_TITLE_MAX + 20}
+              placeholder="예: 압박 면접 모드가 업데이트됐어요"
+              aria-invalid={Boolean(show("title"))}
+              aria-describedby="post-title-error"
+              className={`${inputClass} ${borderFor("title")}`}
+            />
+            <FieldError id="post-title-error" message={show("title")} />
+          </div>
         )}
 
         <div>
@@ -415,7 +394,7 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
             placeholder={
               board === "notice"
                 ? "회원에게 알릴 내용을 적어 주세요."
-                : "면접 분위기, 진행 방식, 준비하며 도움이 된 점을 나눠 주세요."
+                : "면접 분위기, 진행 방식, 받은 질문, 준비하며 도움이 된 점을 자유롭게 나눠 주세요."
             }
             aria-invalid={Boolean(show("body"))}
             aria-describedby="post-body-error"

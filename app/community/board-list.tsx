@@ -13,12 +13,13 @@ import {
   formatInterviewMonth,
   isBoard,
   type Board,
+  type InterviewExperience,
   type InterviewResult,
 } from "@/lib/posts";
 
 const BOARD_DESCRIPTIONS: Record<Board, string> = {
   notice: "take2 소식과 업데이트를 알려드려요.",
-  review: "회사별 실제 면접 후기예요. 어떤 질문을 받았는지 보고, 그 질문으로 바로 연습해 보세요.",
+  review: "회사별 실제 면접 후기예요. 분위기와 난이도, 어떤 질문이 나왔는지 미리 알아보세요.",
 };
 
 type ListState = { board: Board; posts: Post[]; page: number; hasMore: boolean };
@@ -154,9 +155,10 @@ export default function BoardList() {
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         {post.interviewResult && <ResultBadge result={post.interviewResult} />}
+                        {post.interviewExperience && <ExperienceBadge experience={post.interviewExperience} />}
                         {post.difficulty && <Difficulty value={post.difficulty} />}
-                        <span className="text-sm">{post.title}</span>
                       </div>
+                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-700 dark:text-zinc-300">{post.body}</p>
                     </>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
@@ -167,9 +169,6 @@ export default function BoardList() {
                     </div>
                   )}
                   <p className="mt-1.5 text-xs text-zinc-500">
-                    {post.questions.length > 0 && (
-                      <span className="mr-2 font-semibold text-slate-700 dark:text-zinc-300">받은 질문 {post.questions.length}개</span>
-                    )}
                     <AuthorName post={post} /> · {formatPostDate(post.createdAt)}
                     {viewer && post.authorId === viewer.userId && (
                       <span className="ml-2 font-semibold text-orange-700 dark:text-orange-300">내 글</span>
@@ -215,6 +214,21 @@ const RESULT_STYLES: Record<InterviewResult, string> = {
 
 export function ResultBadge({ result }: { result: InterviewResult }) {
   return <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${RESULT_STYLES[result]}`}>{result}</span>;
+}
+
+const EXPERIENCE_STYLES: Record<InterviewExperience, string> = {
+  긍정적: "bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300",
+  보통: "bg-stone-100 text-stone-600 dark:bg-zinc-800 dark:text-zinc-300",
+  부정적: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+};
+
+/** 면접 경험(긍정적/보통/부정적) 배지. */
+export function ExperienceBadge({ experience }: { experience: InterviewExperience }) {
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${EXPERIENCE_STYLES[experience]}`}>
+      경험 {experience}
+    </span>
+  );
 }
 
 /** 난이도 1~5를 별로 보여 줍니다. */

@@ -5,12 +5,14 @@ import { getSupabase } from "@/lib/supabase";
 import {
   hasPostErrors,
   isBoard,
+  isInterviewExperience,
   isInterviewResult,
   isInterviewStage,
   isReviewRole,
   toPostRow,
   validatePost,
   type Board,
+  type InterviewExperience,
   type InterviewResult,
   type InterviewStage,
   type PostInput,
@@ -35,13 +37,13 @@ export type Post = {
   interviewStage: InterviewStage | null;
   interviewResult: InterviewResult | null;
   difficulty: number | null;
-  questions: string[];
+  interviewExperience: InterviewExperience | null;
   createdAt: string;
   updatedAt: string;
 };
 
 const POST_COLUMNS =
-  "id, board, author_id, author_nickname, title, body, is_pinned, created_at, updated_at, company_name, interview_role, interview_month, interview_stage, interview_result, difficulty, questions";
+  "id, board, author_id, author_nickname, title, body, is_pinned, created_at, updated_at, company_name, interview_role, interview_month, interview_stage, interview_result, difficulty, interview_experience";
 
 function parsePost(row: unknown): Post | null {
   if (typeof row !== "object" || row === null) return null;
@@ -72,7 +74,7 @@ function parsePost(row: unknown): Post | null {
     interviewStage: isInterviewStage(r.interview_stage) ? r.interview_stage : null,
     interviewResult: isInterviewResult(r.interview_result) ? r.interview_result : null,
     difficulty: typeof r.difficulty === "number" ? r.difficulty : null,
-    questions: Array.isArray(r.questions) ? r.questions.filter((q): q is string => typeof q === "string") : [],
+    interviewExperience: isInterviewExperience(r.interview_experience) ? r.interview_experience : null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
