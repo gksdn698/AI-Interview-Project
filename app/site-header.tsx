@@ -2,7 +2,7 @@
 
 // 모든 화면 위쪽의 공통 헤더.
 // 넓은 화면: 큰 메뉴에 마우스를 올리거나 키보드로 들어가면 모든 하위 메뉴가 한 번에 펼쳐집니다.
-// 좁은 화면: 화면을 오른쪽에서 왼쪽으로 밀거나 메뉴 버튼을 누르면 오른쪽에서 메뉴가 나옵니다.
+// 좁은 화면: 화면을 왼쪽에서 오른쪽으로 밀거나 메뉴 버튼을 누르면 왼쪽에서 메뉴가 나옵니다.
 //   메뉴가 열려 있는 동안 뒤 화면은 스크롤되지 않습니다.
 // 면접 진행 화면(/interview)에서는 실수로 나가지 않도록 보이지 않습니다.
 
@@ -94,7 +94,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [megaOpen, mobileOpen]);
 
-  // 좁은 화면에서 오른쪽→왼쪽으로 밀면 메뉴를 열고, 열린 메뉴를 왼쪽→오른쪽으로 밀면 닫습니다.
+  // 좁은 화면에서 왼쪽→오른쪽으로 밀면 메뉴를 열고, 열린 메뉴를 오른쪽→왼쪽으로 밀면 닫습니다.
   useEffect(() => {
     const narrow = window.matchMedia(NARROW_QUERY);
     let start: { x: number; y: number } | null = null;
@@ -109,7 +109,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
       const dy = touch.clientY - start.y;
       start = null;
       if (Math.abs(dx) < SWIPE_MIN || Math.abs(dy) > Math.abs(dx) * 0.6) return;
-      setMobileOpen(dx < 0);
+      setMobileOpen(dx > 0);
     };
     window.addEventListener("touchstart", onStart, { passive: true });
     window.addEventListener("touchend", onEnd, { passive: true });
@@ -235,7 +235,7 @@ function MenuIcon({ open }: { open: boolean }) {
   );
 }
 
-/** 좁은 화면 메뉴. 오른쪽에서 밀려 나오고, 뒤의 어두운 부분을 누르면 닫힙니다. */
+/** 좁은 화면 메뉴. 왼쪽에서 밀려 나오고, 뒤의 어두운 부분을 누르면 닫힙니다. */
 function MobileDrawer({ open, pathname, onClose }: { open: boolean; pathname: string; onClose: () => void }) {
   return (
     <div className="lg:hidden" inert={!open}>
@@ -249,8 +249,8 @@ function MobileDrawer({ open, pathname, onClose }: { open: boolean; pathname: st
         role="dialog"
         aria-modal="true"
         aria-label="전체 메뉴"
-        className={`fixed inset-y-0 right-0 z-50 flex w-[82%] max-w-sm flex-col bg-white shadow-2xl transition-transform duration-300 ease-out dark:bg-zinc-950 ${
-          open ? "translate-x-0" : "translate-x-full"
+        className={`fixed inset-y-0 left-0 z-50 flex w-[82%] max-w-sm flex-col bg-white shadow-2xl transition-transform duration-300 ease-out dark:bg-zinc-950 ${
+          open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-stone-200 px-5 dark:border-zinc-800">
@@ -294,7 +294,7 @@ function MobileDrawer({ open, pathname, onClose }: { open: boolean; pathname: st
               </div>
             ))}
           </nav>
-          <p className="mt-6 text-xs text-zinc-400">화면을 오른쪽으로 밀어도 메뉴가 닫혀요.</p>
+          <p className="mt-6 text-xs text-zinc-400">화면을 왼쪽으로 밀어도 메뉴가 닫혀요.</p>
         </div>
       </div>
     </div>
