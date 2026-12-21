@@ -119,7 +119,8 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
     if (hasPostErrors(errors) || saving) return;
     setSaving(true);
     try {
-      const id = existing ? (await updatePost(existing.id, input), existing.id) : await createPost(input);
+      if (existing) await updatePost(existing.id, input);
+      else await createPost(input);
       // Next.js가 이 화면 상태를 보관하므로, 다시 들어왔을 때 "저장하는 중"이나 이전 입력이 남지 않게 비웁니다.
       setSaving(false);
       setSubmitted(false);
@@ -130,7 +131,8 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
         setInterviewType("");
         setIsPinned(false);
       }
-      router.replace(`/community/post?id=${id}`);
+      // 올리거나 고친 뒤에는 그 게시판 목록(공지사항 / 면접 후기)으로 돌아갑니다.
+      router.replace(`/community?board=${board}`);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setSaving(false);
