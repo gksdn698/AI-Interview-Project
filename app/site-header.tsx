@@ -144,7 +144,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
         }}
       >
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 lg:gap-6 px-5 sm:px-8">
-          <Link href="/" onClick={close} className="shrink-0 text-2xl max-lg:mr-auto font-black tracking-tight text-orange-600">
+          <Link href="/" onClick={close} className="shrink-0 text-2xl font-black tracking-tight text-orange-600">
             take2
           </Link>
 
