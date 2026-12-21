@@ -84,6 +84,19 @@ export async function signOut() {
   await supabase?.auth.signOut();
 }
 
+/**
+ * 회원 탈퇴: 계정을 지우면 닉네임, 동의 기록, 연습 기록, 작성한 글, 관리자 권한이 DB에서 함께 삭제됩니다
+ * (on delete cascade). 관리자 활동 기록(admin_audit_log)만 보유 기간 1년 동안 남습니다.
+ */
+export async function deleteMyAccount() {
+  const supabase = getSupabase();
+  if (!supabase) throw new Error("지금은 탈퇴할 수 없어요. 잠시 후 다시 시도해 주세요.");
+  const { error } = await supabase.rpc("delete_my_account");
+  if (error) throw new Error("탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  // 계정이 이미 지워져 서버 로그아웃은 실패할 수 있으니, 이 브라우저의 로그인 정보만 지웁니다.
+  await supabase.auth.signOut({ scope: "local" });
+}
+
 /** 첫 로그인: 필수 동의와 두 가지 선택 동의를 받고 닉네임을 저장합니다. */
 export async function completeOnboarding(input: {
   nickname: string;

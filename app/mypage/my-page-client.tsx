@@ -10,6 +10,7 @@ import { isQuestionFeedback, type QuestionFeedback } from "@/lib/feedback";
 import { interviewTypes, roles, type InterviewMode, type InterviewRole, type InterviewType } from "@/lib/interview-options";
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
+import WithdrawSection from "@/app/mypage/withdraw-section";
 
 type SavedPracticeRecord = {
   sessionId: string;
@@ -144,6 +145,8 @@ function formatNullable(value: number | null, suffix: string) {
 
 export default function MyPageClient() {
   const { account, refresh } = useAccount();
+  // 탈퇴를 마친 뒤 로그아웃 상태가 되면 완료 안내를 보여 줍니다. 다시 로그인하면 사라집니다.
+  const [withdrawn, setWithdrawn] = useState(false);
   const [sessions, setSessions] = useState<SavedPracticeSession[]>([]);
   const [sessionsUserId, setSessionsUserId] = useState<string | null>(null);
   const [recordsError, setRecordsError] = useState<string | null>(null);
@@ -323,6 +326,22 @@ export default function MyPageClient() {
       ? []
       : [{ label: formatTrendDate(session.createdAt), value: session.totalFillerCount }],
   );
+
+  if (withdrawn && account.status !== "ready" && account.status !== "needs-onboarding") {
+    return (
+      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-5 py-12">
+        <section className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
+          <h1 className="text-2xl font-bold">탈퇴가 완료됐어요</h1>
+          <p className="mt-3 text-sm leading-6 text-zinc-500">
+            계정과 저장된 기록을 모두 지웠어요. 그동안 take2를 써 주셔서 고마워요. 면접 연습은 로그인 없이 계속 쓸 수 있어요.
+          </p>
+          <Link href="/" className="mt-5 inline-flex rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white">
+            첫 화면으로
+          </Link>
+        </section>
+      </main>
+    );
+  }
 
   if (account.status === "loading") {
     return <main className="flex flex-1 items-center justify-center p-6 text-zinc-500">계정 정보를 불러오는 중…</main>;
@@ -599,6 +618,14 @@ export default function MyPageClient() {
           )}
         </section>
       )}
+
+      <WithdrawSection
+        isAdmin={account.isAdmin}
+        onWithdrawn={() => {
+          setWithdrawn(true);
+          void refresh();
+        }}
+      />
     </main>
   );
 }
