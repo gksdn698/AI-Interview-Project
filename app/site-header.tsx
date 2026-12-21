@@ -143,8 +143,8 @@ function HeaderBar({ pathname }: { pathname: string }) {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMegaOpen(false);
         }}
       >
-        <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-5 sm:px-8">
-          <Link href="/" onClick={close} className="shrink-0 text-2xl font-black tracking-tight text-orange-600">
+        <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 lg:gap-6 px-5 sm:px-8">
+          <Link href="/" onClick={close} className="shrink-0 text-2xl max-lg:mr-auto font-black tracking-tight text-orange-600">
             take2
           </Link>
 
@@ -202,7 +202,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
             aria-label={mobileOpen ? "메뉴 닫기" : "메뉴 열기"}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-stone-300 lg:hidden dark:border-zinc-700"
+            className="order-first grid h-10 w-10 place-items-center rounded-xl border border-stone-300 lg:hidden dark:border-zinc-700"
           >
             <MenuIcon open={mobileOpen} />
           </button>
