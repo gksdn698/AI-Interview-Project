@@ -68,7 +68,8 @@ export async function signInWithGoogle(next = "/") {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     // email 외에 이름·사진은 쓰지 않으므로 기본 범위만 요청합니다.
-    options: { redirectTo, scopes: "openid email" },
+    // select_account: 이미 구글에 로그인돼 있어도 계정 선택 화면을 띄워, 어떤 계정으로 들어갈지 직접 고르게 합니다.
+    options: { redirectTo, scopes: "openid email", queryParams: { prompt: "select_account" } },
   });
   if (error) throw error;
 }
