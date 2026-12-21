@@ -11,6 +11,12 @@ export default function Home() {
             take2
           </Link>
           <div className="flex items-center gap-2">
+            <Link
+              href="/community"
+              className="inline-flex h-9 items-center rounded-full px-3 text-xs font-semibold text-slate-700 hover:bg-white/70 dark:text-zinc-200 dark:hover:bg-zinc-900"
+            >
+              커뮤니티
+            </Link>
             <span className="hidden items-center gap-2 rounded-full border border-stone-300 bg-white/70 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 sm:inline-flex">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               면접 스튜디오

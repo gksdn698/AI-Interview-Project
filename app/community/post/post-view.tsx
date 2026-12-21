@@ -1,0 +1,156 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Chip } from "@/app/community/board-list";
+import { CenterMessage, useCommunityViewer } from "@/app/community/community-shell";
+import { deletePost, formatPostDate, getPost, type Post } from "@/lib/community";
+import { BOARD_LABELS, canManagePost } from "@/lib/posts";
+
+type LoadState =
+  | { id: string; status: "ready"; post: Post }
+  | { id: string; status: "missing" }
+  | { id: string; status: "error"; message: string };
+
+export default function PostView() {
+  const router = useRouter();
+  const id = useSearchParams().get("id") ?? "";
+  const { viewer } = useCommunityViewer();
+  const [state, setState] = useState<LoadState | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    let alive = true;
+    getPost(id)
+      .then((post) => {
+        if (alive) setState(post ? { id, status: "ready", post } : { id, status: "missing" });
+      })
+      .catch((e: unknown) => {
+        if (alive) setState({ id, status: "error", message: e instanceof Error ? e.message : "글을 불러오지 못했어요." });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [id]);
+
+  if (!id) return <Missing />;
+  const current = state?.id === id ? state : null;
+  if (!current) return <CenterMessage title="불러오는 중…" />;
+  if (current.status === "missing") return <Missing />;
+  if (current.status === "error") return <CenterMessage title={current.message} />;
+
+  const { post } = current;
+  const canManage = canManagePost(post, viewer);
+  const managingAsAdmin = canManage && viewer?.isAdmin && post.authorId !== viewer.userId;
+  const edited = post.updatedAt !== post.createdAt;
+
+  async function remove() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deletePost(post.id);
+      router.replace(`/community?board=${post.board}`);
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "글을 지우지 못했어요.");
+      setDeleting(false);
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <>
+      <Link
+        href={`/community?board=${post.board}`}
+        className="mt-8 inline-block text-sm font-semibold text-orange-700 hover:underline dark:text-orange-300"
+      >
+        ← {BOARD_LABELS[post.board]} 목록
+      </Link>
+
+      <article className="mt-3 rounded-[2rem] border border-stone-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
+        <div className="flex flex-wrap items-center gap-2">
+          {post.isPinned && <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white">고정</span>}
+          <Chip>{BOARD_LABELS[post.board]}</Chip>
+          {post.interviewRole && <Chip>{post.interviewRole}</Chip>}
+          {post.interviewType && <Chip>{post.interviewType} 면접</Chip>}
+        </div>
+        <h1 className="mt-3 text-2xl font-bold leading-snug tracking-tight">{post.title}</h1>
+        <p className="mt-2 text-sm text-zinc-500">
+          {post.authorNickname} · {formatPostDate(post.createdAt)}
+          {edited && " · 수정됨"}
+        </p>
+
+        <div className="mt-6 border-t border-stone-200 pt-6 text-[15px] leading-7 whitespace-pre-wrap break-words dark:border-zinc-800">
+          {post.body}
+        </div>
+
+        {canManage && (
+          <div className="mt-8 border-t border-stone-200 pt-5 dark:border-zinc-800">
+            {managingAsAdmin && (
+              <p className="mb-3 text-xs font-semibold text-slate-500">
+                <span className="mr-1.5 rounded-full bg-[#1f2d3d] px-2 py-0.5 text-[11px] text-orange-200">관리자</span>
+                다른 회원의 글이에요. 관리자 권한으로 수정·삭제할 수 있어요.
+              </p>
+            )}
+            {confirming ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-red-700 dark:text-red-300">정말 지울까요? 되돌릴 수 없어요.</span>
+                <button
+                  type="button"
+                  onClick={remove}
+                  disabled={deleting}
+                  className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                >
+                  {deleting ? "지우는 중…" : "지우기"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(false)}
+                  disabled={deleting}
+                  className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold dark:border-zinc-700"
+                >
+                  취소
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Link
+                  href={`/community/write?id=${post.id}`}
+                  className="rounded-xl border border-stone-300 px-4 py-2 text-sm font-semibold hover:bg-stone-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                >
+                  수정
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  className="rounded-xl border border-red-200 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950"
+                >
+                  삭제
+                </button>
+              </div>
+            )}
+            {deleteError && (
+              <p role="alert" className="mt-3 text-sm text-red-600">
+                {deleteError}
+              </p>
+            )}
+          </div>
+        )}
+      </article>
+    </>
+  );
+}
+
+function Missing() {
+  return (
+    <CenterMessage title="글을 찾을 수 없어요.">
+      <p>지워졌거나 주소가 잘못됐어요.</p>
+      <Link href="/community" className="mt-4 inline-block font-semibold text-orange-700 underline underline-offset-4">
+        커뮤니티로 돌아가기
+      </Link>
+    </CenterMessage>
+  );
+}

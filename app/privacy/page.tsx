@@ -50,8 +50,19 @@ export default function PrivacyPage() {
             <td className="py-2 pr-3">이전 답변과 개선점 확인</td>
             <td className="py-2">저장 후 1년이 지나면 자동 삭제. 동의 철회나 탈퇴 시 즉시 삭제</td>
           </tr>
+          <tr className="border-t border-zinc-200 dark:border-zinc-800">
+            <td className="py-2 pr-3">게시판 이용 시</td>
+            <td className="py-2 pr-3">작성한 글(제목, 내용, 선택한 직무·면접 유형), 작성 시각, 닉네임</td>
+            <td className="py-2 pr-3">커뮤니티 게시판(공지사항, 면접 후기)에 글 공개</td>
+            <td className="py-2">글을 지우거나 회원 탈퇴 시 즉시 삭제</td>
+          </tr>
         </tbody>
       </table>
+
+      <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
+        커뮤니티 게시판의 글과 작성자 닉네임은 로그인하지 않은 사람을 포함해 누구나 볼 수 있습니다. 글을 쓰지 않으면 이 정보는
+        수집하지 않습니다. 관리자는 운영 규칙에 어긋나는 글을 지울 수 있습니다.
+      </p>
 
       <h2 className="mt-8 text-lg font-bold">2. 별도 동의 없이는 저장하지 않는 정보</h2>
       <ul className="mt-2 list-disc pl-5">
