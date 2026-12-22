@@ -91,6 +91,8 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   const [finishing, setFinishing] = useState(false);
   const [completed, setCompleted] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // 빈 답변으로 넘어가려 할 때 보여 줄 안내. "skip"은 건너뛰기 확인, "none"은 답변이 하나도 없어 끝낼 수 없음.
+  const [emptyNotice, setEmptyNotice] = useState<"skip" | "none" | null>(null);
   const [speechMessage, setSpeechMessage] = useState<string | null>(null);
   const [speakingQuestion, setSpeakingQuestion] = useState(false);
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
@@ -291,8 +293,22 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     }
   }
 
-  function moveToNextQuestion() {
+  function moveToNextQuestion(confirmedSkip = false) {
     if (listening || finishing) return;
+
+    const isLast = currentIndex === sessionQuestions.length - 1;
+    if (!answer.trim()) {
+      const answeredBefore = answers.some((saved, index) => index !== currentIndex && saved.trim().length > 0);
+      if (isLast && !answeredBefore) {
+        setEmptyNotice("none");
+        return;
+      }
+      if (!confirmedSkip) {
+        setEmptyNotice("skip");
+        return;
+      }
+    }
+    setEmptyNotice(null);
     stopQuestionSpeech();
 
     const updatedAnswers = [...answers];
@@ -328,6 +344,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     setElapsed(0);
     setCompleted(false);
     setErrorMessage(null);
+    setEmptyNotice(null);
     setSpeechMessage(null);
   }
 
@@ -562,6 +579,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
             value={answer}
             onChange={(event) => {
               setAnswer(event.target.value);
+              setEmptyNotice(null);
               setCurrentAnswerMode("text");
               setSpeechMessage(null);
             }}
@@ -573,10 +591,39 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
           {interimText && <p aria-live="polite" className="mt-2 text-sm text-zinc-500">인식 중: {interimText}</p>}
         </section>
 
+        {emptyNotice === "skip" && (
+          <div role="alert" className="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+            <p className="font-semibold">아직 답변이 없어요.</p>
+            <p>답변을 말하거나 입력해 주세요. 어려운 질문이면 건너뛸 수 있지만, 건너뛴 질문은 분석과 AI 피드백에서 빠져요.</p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEmptyNotice(null)}
+                className="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white hover:bg-amber-700"
+              >
+                답변하기
+              </button>
+              <button
+                type="button"
+                onClick={() => moveToNextQuestion(true)}
+                className="rounded-lg border border-amber-400 px-4 py-2 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900"
+              >
+                이 질문 건너뛰기
+              </button>
+            </div>
+          </div>
+        )}
+        {emptyNotice === "none" && (
+          <div role="alert" className="mt-5 rounded-xl border border-red-300 bg-red-50 p-4 text-sm leading-6 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+            <p className="font-semibold">답변이 하나도 없어 면접을 마칠 수 없어요.</p>
+            <p>이 질문에 답변을 말하거나 입력한 뒤 면접을 마쳐 주세요.</p>
+          </div>
+        )}
+
         <div className="mt-5 flex justify-end">
           <button
             type="button"
-            onClick={moveToNextQuestion}
+            onClick={() => moveToNextQuestion()}
             disabled={listening || finishing}
             className="rounded-xl bg-[#1f2d3d] px-6 py-3 font-semibold text-white hover:bg-[#2b4056] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
