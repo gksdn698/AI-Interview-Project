@@ -47,6 +47,13 @@ export type PracticeRecord = {
   relevance: QuestionFeedback["relevance"] | null;
 };
 
+export const NO_ANSWER_MESSAGE = "답변이 하나도 없어 연습 기록을 저장하지 않았어요.";
+
+/** 저장할 답변이 하나라도 있는지. 비어 있으면 연습 기록을 만들지 않는다. */
+export function hasAnyAnswer(answers: readonly string[]): boolean {
+  return answers.some((answer) => answer.trim().length > 0);
+}
+
 export function buildPracticeRecordPayload(input: PracticeRecordInput): {
   session: PracticeSessionSummary;
   records: PracticeRecord[];
@@ -100,6 +107,10 @@ export function buildPracticeRecordPayload(input: PracticeRecordInput): {
       },
     ];
   });
+
+  if (records.length === 0) {
+    throw new Error(NO_ANSWER_MESSAGE);
+  }
 
   const voiceRecords = records.filter((record) => record.answer_mode === "voice");
   const measuredSpeeds = voiceRecords.flatMap((record) =>

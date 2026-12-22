@@ -6,7 +6,7 @@ import { countFillerWords, countSyllables, speedLabel, syllablesPerMinute } from
 import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback";
 import { isFeedbackResponse } from "@/lib/feedback";
 import type { InterviewMode, InterviewQuestion, InterviewRole, InterviewType } from "@/lib/questions";
-import { buildPracticeRecordPayload, type AnswerMode } from "@/lib/practice-records";
+import { buildPracticeRecordPayload, hasAnyAnswer, type AnswerMode } from "@/lib/practice-records";
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
 
@@ -115,8 +115,10 @@ export default function InterviewReport({
     [answers, questions],
   );
 
+  const answeredAny = hasAnyAnswer(answers);
+
   const savePracticeRecord = useCallback(async () => {
-    if (saveStarted.current) return;
+    if (saveStarted.current || !hasAnyAnswer(answers)) return;
     saveStarted.current = true;
     setPracticeSaveStatus("saving");
     setPracticeSaveError(null);
@@ -233,16 +235,24 @@ export default function InterviewReport({
   useEffect(() => {
     if (
       account.status !== "ready" ||
-      (!account.practiceSync && !account.practiceContent)
+      (!account.practiceSync && !account.practiceContent) ||
+      !answeredAny
     ) return;
     const timeoutId = window.setTimeout(() => {
       void savePracticeRecord();
     }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [account, savePracticeRecord]);
+  }, [account, answeredAny, savePracticeRecord]);
 
-  const practiceSaveDisplayStatus: PracticeSaveStatus | "checking" | "consent-required" | "unavailable" =
-    account.status === "loading"
+  const practiceSaveDisplayStatus:
+    | PracticeSaveStatus
+    | "checking"
+    | "consent-required"
+    | "unavailable"
+    | "no-answers" =
+    !answeredAny
+      ? "no-answers"
+      : account.status === "loading"
       ? "checking"
       : account.status !== "ready"
         ? "unavailable"
@@ -335,6 +345,14 @@ export default function InterviewReport({
         </div>
 
         <section className="mt-5 rounded-xl border border-zinc-200 p-4 text-sm leading-6 dark:border-zinc-800">
+          {practiceSaveDisplayStatus === "no-answers" && (
+            <p role="status">
+              답변이 하나도 없어 이번 연습은 기록에 저장하지 않았어요. 답변을 입력하거나 말한 뒤 다시 연습해 주세요.{" "}
+              <Link href="/" className="font-semibold text-orange-700 underline dark:text-orange-300">
+                다시 연습하기
+              </Link>
+            </p>
+          )}
           {practiceSaveDisplayStatus === "checking" && (
             <p role="status" className="text-zinc-500">연습 기록 설정을 확인하고 있어요…</p>
           )}
