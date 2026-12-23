@@ -10,6 +10,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import AuthButton from "@/app/auth-button";
+import MobileQrButton from "@/app/mobile-qr-button";
 
 type MenuGroup = {
   label: string;
@@ -194,7 +195,8 @@ function HeaderBar({ pathname }: { pathname: string }) {
             </ul>
           </nav>
 
-          <div className="hidden shrink-0 lg:block">
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+            <MobileQrButton />
             <AuthButton />
           </div>
 
