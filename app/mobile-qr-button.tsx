@@ -78,10 +78,11 @@ export default function MobileQrButton() {
         onClick={toggle}
         aria-expanded={open}
         aria-controls="mobile-qr-panel"
-        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-stone-300 bg-white/70 px-3 text-xs font-semibold text-slate-700 hover:border-orange-300 hover:text-orange-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+        aria-label="휴대폰으로 열기"
+        title="휴대폰으로 열기"
+        className={`grid h-9 w-9 place-items-center rounded-full text-slate-500 transition-colors hover:bg-orange-50 hover:text-orange-600 dark:text-zinc-400 dark:hover:bg-zinc-900 ${open ? "bg-orange-50 text-orange-600 dark:bg-zinc-900" : ""}`}
       >
         <PhoneIcon />
-        휴대폰으로 열기
       </button>
 
       {open && qr && (
@@ -130,7 +131,7 @@ export default function MobileQrButton() {
 
 function PhoneIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
       <path d="M11 18h2" />
     </svg>

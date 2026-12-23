@@ -195,8 +195,9 @@ function HeaderBar({ pathname }: { pathname: string }) {
             </ul>
           </nav>
 
-          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+          <div className="hidden shrink-0 items-center gap-3 lg:flex">
             <MobileQrButton />
+            <span aria-hidden="true" className="h-5 w-px bg-stone-200 dark:bg-zinc-800" />
             <AuthButton />
           </div>
 

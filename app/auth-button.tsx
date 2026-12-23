@@ -62,20 +62,24 @@ export default function AuthButton() {
     );
   }
 
+  // 마이페이지는 주 메뉴에 있으니 여기서는 이름(누르면 마이페이지)과 로그아웃만 보여 줍니다.
   return (
-    <span className="flex items-center gap-2">
-      <span className="text-xs text-slate-600 dark:text-zinc-300">{account.nickname}님</span>
-      {account.isAdmin && (
-        <span className="rounded-full bg-[#1f2d3d] px-2.5 py-1 text-[11px] font-bold text-orange-200 dark:bg-orange-950">
-          관리자
-        </span>
-      )}
-      <Link href="/mypage" className={pill}>
-        마이페이지
+    <span className="flex items-center gap-3">
+      <Link
+        href="/mypage"
+        className="flex items-center gap-1.5 text-sm font-semibold text-slate-800 hover:text-orange-600 dark:text-zinc-100"
+      >
+        {account.nickname}님
+        {account.isAdmin && (
+          <span className="rounded-md bg-[#1f2d3d] px-1.5 py-0.5 text-[10px] font-bold leading-4 text-orange-200 dark:bg-orange-950">
+            관리자
+          </span>
+        )}
       </Link>
+      <span aria-hidden="true" className="h-3.5 w-px bg-stone-300 dark:bg-zinc-700" />
       <button
         type="button"
-        className={pill}
+        className="text-xs font-medium text-slate-500 hover:text-orange-600 dark:text-zinc-400"
         onClick={async () => {
           await signOut();
         }}
