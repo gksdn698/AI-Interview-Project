@@ -19,6 +19,9 @@ type GeminiJsonRequest = {
   maxOutputTokens: number;
 };
 
+/** MINIMAL은 flash-lite 모델만 받습니다 (gemini-3.8-flash에 보내면 400). */
+type ThinkingLevel = "MINIMAL" | "LOW";
+
 const PRIMARY_GEMINI_MODEL = "gemini-3.8-flash";
 const FALLBACK_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash"] as const;
 const GEMINI_TIMEOUT_MS = 45_000;
@@ -54,6 +57,7 @@ async function requestGeminiModel(
   apiKey: string,
   model: string,
   timeoutMs = GEMINI_TIMEOUT_MS,
+  thinkingLevel: ThinkingLevel = "LOW",
 ): Promise<GeminiJsonResult> {
   const startedAt = Date.now();
   let response: Response;
@@ -73,7 +77,7 @@ async function requestGeminiModel(
             responseMimeType: "application/json",
             responseJsonSchema: schema,
             maxOutputTokens,
-            thinkingConfig: { thinkingLevel: "LOW" },
+            thinkingConfig: { thinkingLevel },
           },
         }),
         signal: AbortSignal.timeout(timeoutMs),
@@ -242,4 +246,50 @@ export async function requestGeminiJsonQuick(request: GeminiJsonRequest): Promis
     code: fallbackResult.code,
   });
   return { ok: false, code: "busy" };
+}
+
+const FAST_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+const FAST_PRIMARY_TIMEOUT_MS = 5_000;
+const FAST_FALLBACK_TIMEOUT_MS = 8_000;
+
+/**
+ * Short answers the user waits for mid-interview (AI follow-up questions): speed first.
+ * 1) flash-lite with minimal thinking, 5 second limit (about 1 second in tests)
+ * 2) if it fails, the main model once with low thinking, 8 second limit
+ * Key problems are not retried.
+ */
+export async function requestGeminiJsonFast(request: GeminiJsonRequest): Promise<GeminiJsonResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return { ok: false, code: "missing_key" };
+
+  const primaryResult = await requestGeminiModel(
+    request,
+    apiKey,
+    FAST_PRIMARY_MODEL,
+    FAST_PRIMARY_TIMEOUT_MS,
+    "MINIMAL",
+  );
+  if (primaryResult.ok || primaryResult.code === "invalid_key") return primaryResult;
+
+  console.warn("[Gemini] trying fast fallback model", {
+    primaryModel: FAST_PRIMARY_MODEL,
+    fallbackModel: PRIMARY_GEMINI_MODEL,
+    code: primaryResult.code,
+  });
+  const fallbackResult = await requestGeminiModel(
+    request,
+    apiKey,
+    PRIMARY_GEMINI_MODEL,
+    FAST_FALLBACK_TIMEOUT_MS,
+    "LOW",
+  );
+  if (fallbackResult.ok || fallbackResult.code === "invalid_key") return fallbackResult;
+
+  console.error("[Gemini] fast fallback model failed", {
+    model: PRIMARY_GEMINI_MODEL,
+    code: fallbackResult.code,
+  });
+  return primaryResult.code === "rate_limited" && fallbackResult.code === "rate_limited"
+    ? { ok: false, code: "rate_limited" }
+    : { ok: false, code: "busy" };
 }

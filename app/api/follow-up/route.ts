@@ -1,8 +1,8 @@
-import { requestGeminiJsonQuick } from "@/lib/gemini-json";
+import { requestGeminiJsonFast } from "@/lib/gemini-json";
 import { isFollowUpRequest, parseFollowUpOutput, type FollowUpResponse } from "@/lib/follow-up";
 import { aiFailureMessage } from "@/lib/user-error";
 
-// 기본 모델 8초 + flash-lite 7초에 여유를 둡니다.
+// flash-lite 5초 + 기본 모델 8초에 여유를 둡니다.
 export const maxDuration = 30;
 
 const SYSTEM_PROMPT = `너는 한국어 면접관이다.
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "꼬리질문을 만들 답변 형식이 올바르지 않아요." }, 400);
   }
 
-  const generated = await requestGeminiJsonQuick({
+  const generated = await requestGeminiJsonFast({
     instructions: SYSTEM_PROMPT,
     input: {
       role: body.role,

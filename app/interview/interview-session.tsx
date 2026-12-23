@@ -31,7 +31,7 @@ type InterviewSessionProps = {
 /** 면접 중 질문. AI 꼬리질문이면 followUpOf에 원래 질문 id가 들어 있습니다. */
 type SessionQuestion = InterviewQuestion & { followUpOf?: string };
 
-/** AI 꼬리질문 요청을 화면에서 기다리는 최대 시간. 서버는 8초 + 7초 안에 끝냅니다. */
+/** AI 꼬리질문 요청을 화면에서 기다리는 최대 시간. 서버는 flash-lite 5초 + 기본 모델 8초 안에 끝냅니다. */
 const FOLLOW_UP_CLIENT_TIMEOUT_MS = 30_000;
 
 /** 답변 한 개의 최대 글자 수. AI 피드백과 기록 저장이 받는 한도와 같습니다. */
