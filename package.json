@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test lib/gemini-json.test.mjs lib/pressure-questions.test.mjs lib/practice-records.test.mjs lib/analysis.test.mjs lib/speech-transcript.test.mjs lib/feedback-grounding.test.mjs lib/feedback.test.mjs lib/posts.test.mjs lib/faq.test.mjs lib/user-error.test.mjs"
+    "test": "node --experimental-strip-types --test lib/gemini-json.test.mjs lib/pressure-questions.test.mjs lib/practice-records.test.mjs lib/analysis.test.mjs lib/speech-transcript.test.mjs lib/feedback-grounding.test.mjs lib/feedback.test.mjs lib/posts.test.mjs lib/faq.test.mjs lib/user-error.test.mjs lib/follow-up.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

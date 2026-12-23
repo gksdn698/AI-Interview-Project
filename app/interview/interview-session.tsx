@@ -16,6 +16,8 @@ import {
 import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
 import { isPressureQuestionSet } from "@/lib/pressure-questions";
 import { type AnswerMode } from "@/lib/practice-records";
+import { FOLLOW_UP_ANSWER_MIN, followUpId, insertAfter, isFollowUpResponse } from "@/lib/follow-up";
+import { isNetworkError, NETWORK_ERROR_MESSAGE, REQUEST_TIMEOUT_MESSAGE, toUserMessage } from "@/lib/user-error";
 import InterviewerAvatar, { PRESSURE_PANEL_MEMBERS } from "./interviewer-avatar";
 import InterviewReport from "./interview-report";
 
@@ -25,6 +27,12 @@ type InterviewSessionProps = {
   mode: InterviewMode;
   questions: InterviewQuestion[];
 };
+
+/** 면접 중 질문. AI 꼬리질문이면 followUpOf에 원래 질문 id가 들어 있습니다. */
+type SessionQuestion = InterviewQuestion & { followUpOf?: string };
+
+/** AI 꼬리질문 요청을 화면에서 기다리는 최대 시간. 서버는 8초 + 7초 안에 끝냅니다. */
+const FOLLOW_UP_CLIENT_TIMEOUT_MS = 30_000;
 
 /** 답변 한 개의 최대 글자 수. AI 피드백과 기록 저장이 받는 한도와 같습니다. */
 const ANSWER_MAX = 5000;
@@ -80,10 +88,18 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     () => parsePressureQuestions(pressureQuestionData, role, type),
     [pressureQuestionData, role, type],
   );
-  const sessionQuestions = useMemo(
+  const baseQuestions = useMemo(
     () => (mode === "pressure" ? pressureQuestions : questions),
     [mode, pressureQuestions, questions],
   );
+  // AI 꼬리질문. 원래 질문 id → 꼬리질문. 질문마다 하나씩만 받고, 원래 질문 바로 뒤에 끼워 넣습니다.
+  const [followUps, setFollowUps] = useState<Record<string, SessionQuestion>>({});
+  const sessionQuestions = useMemo<SessionQuestion[]>(
+    () => baseQuestions.flatMap((base) => (followUps[base.id] ? [base, followUps[base.id]] : [base])),
+    [baseQuestions, followUps],
+  );
+  const [followUpLoading, setFollowUpLoading] = useState(false);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<string[]>([]);
   const [answerModes, setAnswerModes] = useState<AnswerMode[]>([]);
@@ -106,6 +122,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   const questionUtterance = useRef<SpeechSynthesisUtterance | null>(null);
   const startedAt = useRef(0);
   const lastAdvanceAt = useRef(0);
+  const followUpInFlight = useRef(false);
   const answerPrefix = useRef("");
 
   useEffect(() => {
@@ -128,7 +145,15 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   const question = sessionQuestions[currentIndex];
   const canUseSpeech = support?.supported === true && support.secureContext;
-  const activePanelIndex = currentIndex % PRESSURE_PANEL_MEMBERS.length;
+  // 꼬리질문은 원래 질문을 했던 면접관이 이어서 묻습니다.
+  const baseQuestionIndex = sessionQuestions.slice(0, currentIndex + 1).filter((item) => !item.followUpOf).length - 1;
+  const activePanelIndex = Math.max(0, baseQuestionIndex) % PRESSURE_PANEL_MEMBERS.length;
+  const canAskFollowUp =
+    !!question &&
+    !question.followUpOf &&
+    !followUps[question.id] &&
+    answer.trim().length >= FOLLOW_UP_ANSWER_MIN &&
+    answer.length <= ANSWER_MAX;
   const interviewerStatus =
     mode === "pressure"
       ? listening
@@ -299,8 +324,75 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     }
   }
 
+  async function requestFollowUp() {
+    if (listening || finishing || followUpInFlight.current || !canAskFollowUp) return;
+    if (isNetworkError(null)) {
+      setFollowUpError(NETWORK_ERROR_MESSAGE);
+      return;
+    }
+    followUpInFlight.current = true;
+    stopQuestionSpeech();
+    setFollowUpLoading(true);
+    setFollowUpError(null);
+    const parent = question;
+    const parentIndex = currentIndex;
+    const trimmedAnswer = answer.trim();
+    try {
+      const response = await fetch("/api/follow-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role, type, mode, question: parent.text, answer: trimmedAnswer }),
+        signal: AbortSignal.timeout(FOLLOW_UP_CLIENT_TIMEOUT_MS),
+      });
+      const payload: unknown = await response.json().catch(() => undefined);
+      if (!response.ok || !isFollowUpResponse(payload)) {
+        const serverMessage =
+          typeof payload === "object" && payload !== null && "error" in payload ? payload.error : null;
+        setFollowUpError(toUserMessage(serverMessage, "AI 꼬리질문을 만들지 못했어요. 그냥 다음 질문으로 넘어가도 돼요."));
+        return;
+      }
+
+      // 지금 답변을 저장하고, 원래 질문 바로 뒤에 꼬리질문을 끼워 넣은 뒤 그 질문으로 넘어갑니다.
+      const followUp: SessionQuestion = {
+        id: followUpId(parent.id),
+        role,
+        type,
+        text: payload.question.trim(),
+        followUpOf: parent.id,
+      };
+      const savedAnswers = [...answers];
+      savedAnswers[parentIndex] = trimmedAnswer;
+      const savedModes = [...answerModes];
+      savedModes[parentIndex] = currentAnswerMode;
+      setAnswers(insertAfter(savedAnswers, parentIndex, ""));
+      setAnswerModes(insertAfter(savedModes, parentIndex, "text"));
+      setSpeechDurations((previous) => insertAfter(previous, parentIndex, 0));
+      setFollowUps((previous) => ({ ...previous, [parent.id]: followUp }));
+      setEmptyNotice(null);
+      lastAdvanceAt.current = Date.now();
+      setCurrentIndex(parentIndex + 1);
+      setAnswer("");
+      setCurrentAnswerMode("text");
+      setElapsed(0);
+      setErrorMessage(null);
+      setSpeechMessage(null);
+      setInterimText("");
+    } catch (error) {
+      setFollowUpError(
+        isNetworkError(error)
+          ? NETWORK_ERROR_MESSAGE
+          : error instanceof Error && error.name === "TimeoutError"
+            ? REQUEST_TIMEOUT_MESSAGE
+            : "AI 꼬리질문을 만들지 못했어요. 그냥 다음 질문으로 넘어가도 돼요.",
+      );
+    } finally {
+      followUpInFlight.current = false;
+      setFollowUpLoading(false);
+    }
+  }
+
   function moveToNextQuestion(confirmedSkip = false) {
-    if (listening || finishing) return;
+    if (listening || finishing || followUpLoading) return;
     // 버튼을 빠르게 두 번 눌러 다음 질문까지 넘어가지 않게, 방금 넘어간 직후의 클릭은 무시합니다.
     const now = Date.now();
     if (now - lastAdvanceAt.current < ADVANCE_COOLDOWN_MS) return;
@@ -318,6 +410,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
       }
     }
     setEmptyNotice(null);
+    setFollowUpError(null);
     stopQuestionSpeech();
     lastAdvanceAt.current = now;
 
@@ -345,7 +438,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   function restartInterview() {
     stopQuestionSpeech();
-    setAnswers(sessionQuestions.map(() => ""));
+    setFollowUps({});
+    setFollowUpError(null);
+    setAnswers(baseQuestions.map(() => ""));
     setAnswerModes([]);
     setCurrentAnswerMode("text");
     setSpeechDurations([]);
@@ -509,7 +604,12 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
           )}
 
           <div className="relative mt-5 rounded-2xl rounded-tl-sm bg-[#f5f1ea] p-5 dark:bg-zinc-800">
-            <p className="text-sm font-semibold text-orange-600">질문 {currentIndex + 1}</p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-orange-600">
+              질문 {currentIndex + 1}
+              {question.followUpOf && (
+                <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[11px] font-bold text-white">AI 꼬리질문</span>
+              )}
+            </p>
             <h1 className="mt-2 text-2xl font-bold leading-relaxed sm:text-3xl">{question.text}</h1>
           </div>
 
@@ -639,11 +739,35 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
           </div>
         )}
 
-        <div className="mt-5 flex justify-end">
+        {followUpError && (
+          <p role="alert" className="mt-5 rounded-xl bg-red-50 p-3 text-sm leading-6 text-red-700 dark:bg-red-950 dark:text-red-300">
+            {followUpError}
+          </p>
+        )}
+
+        <div className="mt-5 flex flex-wrap items-start justify-end gap-3">
+          {!question.followUpOf && !followUps[question.id] && (
+            <div className="mr-auto max-w-xs">
+              <button
+                type="button"
+                onClick={() => void requestFollowUp()}
+                disabled={listening || finishing || followUpLoading || !canAskFollowUp}
+                aria-describedby="follow-up-note"
+                className="rounded-xl border border-orange-300 bg-orange-50 px-5 py-3 font-semibold text-orange-700 hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200"
+              >
+                {followUpLoading ? "꼬리질문 만드는 중…" : "AI 꼬리질문 받기"}
+              </button>
+              <p id="follow-up-note" className="mt-1.5 text-xs leading-5 text-zinc-500">
+                {answer.trim().length < FOLLOW_UP_ANSWER_MIN
+                  ? `답변을 ${FOLLOW_UP_ANSWER_MIN}자 이상 쓰면 받을 수 있어요.`
+                  : "누르면 이 질문과 답변이 Gemini로 전송돼요. 질문마다 한 번만 받을 수 있어요."}
+              </p>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => moveToNextQuestion()}
-            disabled={listening || finishing}
+            disabled={listening || finishing || followUpLoading}
             className="rounded-xl bg-[#1f2d3d] px-6 py-3 font-semibold text-white hover:bg-[#2b4056] disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
           >
             {currentIndex === sessionQuestions.length - 1 ? "면접 마치기" : "다음 질문"}

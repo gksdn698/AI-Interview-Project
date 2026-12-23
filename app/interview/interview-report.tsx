@@ -459,6 +459,11 @@ export default function InterviewReport({
               <li key={question.id} className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900 sm:p-5">
                 <h2 className="font-semibold leading-6">
                   <span className="mr-2 text-orange-600">{index + 1}.</span>
+                  {"followUpOf" in question && question.followUpOf ? (
+                    <span className="mr-2 rounded-full bg-orange-500 px-2 py-0.5 align-middle text-[11px] font-bold text-white">
+                      AI 꼬리질문
+                    </span>
+                  ) : null}
                   {question.text}
                 </h2>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-700 dark:text-zinc-300">
