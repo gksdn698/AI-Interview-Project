@@ -11,6 +11,7 @@ import { interviewTypes, roles, type InterviewMode, type InterviewRole, type Int
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
 import WithdrawSection from "@/app/mypage/withdraw-section";
+import { toUserMessage } from "@/lib/user-error";
 
 type SavedPracticeRecord = {
   sessionId: string;
@@ -230,7 +231,7 @@ export default function MyPageClient() {
           setSessionsUserId(null);
           setRecordsErrorUserId(userId);
           setRecordsError(
-            error instanceof Error ? error.message : "연습 기록을 불러오지 못했어요. 다시 시도해 주세요.",
+            toUserMessage(error, "연습 기록을 불러오지 못했어요. 다시 시도해 주세요."),
           );
         }
       });
@@ -271,7 +272,7 @@ export default function MyPageClient() {
     } catch (error) {
       if (userId && hasHistoryConsent) setSessionsUserId(userId);
       setConsentError(
-        error instanceof Error ? error.message : "연습 기록 설정을 바꾸지 못했어요. 다시 시도해 주세요.",
+        toUserMessage(error, "연습 기록 설정을 바꾸지 못했어요. 다시 시도해 주세요."),
       );
     } finally {
       setConsentBusy(false);
@@ -293,7 +294,7 @@ export default function MyPageClient() {
       setSessions((current) => current.filter((session) => session.id !== sessionId));
     } catch (error) {
       setRecordsError(
-        error instanceof Error ? error.message : "면접 기록을 삭제하지 못했어요. 다시 시도해 주세요.",
+        toUserMessage(error, "면접 기록을 삭제하지 못했어요. 다시 시도해 주세요."),
       );
     } finally {
       setDeletingSessionId(null);

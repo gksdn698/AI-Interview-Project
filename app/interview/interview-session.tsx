@@ -26,6 +26,11 @@ type InterviewSessionProps = {
   questions: InterviewQuestion[];
 };
 
+/** 답변 한 개의 최대 글자 수. AI 피드백과 기록 저장이 받는 한도와 같습니다. */
+const ANSWER_MAX = 5000;
+/** 다음 질문으로 넘어간 직후 이 시간(ms) 동안은 다시 넘어가지 않습니다. */
+const ADVANCE_COOLDOWN_MS = 500;
+
 let supportCache: SpeechSupport | null = null;
 const subscribeToSupport = () => () => {};
 const getClientSupport = () => (supportCache ??= getSpeechSupport());
@@ -100,6 +105,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   const recorder = useRef<Recorder | null>(null);
   const questionUtterance = useRef<SpeechSynthesisUtterance | null>(null);
   const startedAt = useRef(0);
+  const lastAdvanceAt = useRef(0);
   const answerPrefix = useRef("");
 
   useEffect(() => {
@@ -295,6 +301,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   function moveToNextQuestion(confirmedSkip = false) {
     if (listening || finishing) return;
+    // 버튼을 빠르게 두 번 눌러 다음 질문까지 넘어가지 않게, 방금 넘어간 직후의 클릭은 무시합니다.
+    const now = Date.now();
+    if (now - lastAdvanceAt.current < ADVANCE_COOLDOWN_MS) return;
 
     const isLast = currentIndex === sessionQuestions.length - 1;
     if (!answer.trim()) {
@@ -310,6 +319,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     }
     setEmptyNotice(null);
     stopQuestionSpeech();
+    lastAdvanceAt.current = now;
 
     const updatedAnswers = [...answers];
     updatedAnswers[currentIndex] = answer.trim();
@@ -586,8 +596,17 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
             disabled={listening || finishing}
             placeholder="마이크를 사용할 수 없다면 여기에 답변을 입력하세요."
             rows={7}
+            maxLength={ANSWER_MAX}
+            aria-describedby="answer-count"
             className="mt-2 w-full resize-y rounded-xl border border-zinc-300 bg-transparent p-4 leading-7 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:opacity-70 dark:border-zinc-700 dark:focus:ring-orange-950"
           />
+          <p
+            id="answer-count"
+            className={`mt-1 text-right text-xs ${answer.length > ANSWER_MAX ? "font-semibold text-red-600 dark:text-red-400" : "text-zinc-400"}`}
+          >
+            {answer.length.toLocaleString("ko-KR")} / {ANSWER_MAX.toLocaleString("ko-KR")}자
+            {answer.length > ANSWER_MAX && " · 음성으로 길게 답해 제한을 넘었어요. AI 피드백을 받으려면 조금 줄여 주세요."}
+          </p>
           {interimText && <p aria-live="polite" className="mt-2 text-sm text-zinc-500">인식 중: {interimText}</p>}
         </section>
 

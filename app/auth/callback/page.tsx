@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { loadAccount, safeNext } from "@/lib/account";
 import { getSupabase } from "@/lib/supabase";
+import { toUserMessage } from "@/lib/user-error";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function AuthCallbackPage() {
         router.replace(next);
       }
     })().catch((e: unknown) => {
-      if (alive) setError(e instanceof Error ? e.message : "로그인 중 문제가 생겼어요.");
+      if (alive) setError(toUserMessage(e, "로그인 중 문제가 생겼어요."));
     });
     return () => {
       alive = false;

@@ -18,6 +18,7 @@ import {
   type FaqInput,
 } from "@/lib/faq";
 import { createFaq, deleteFaq, listFaqs, updateFaq } from "@/lib/faqs-db";
+import { toUserMessage } from "@/lib/user-error";
 
 type Load = { status: "loading" } | { status: "ready"; faqs: Faq[] } | { status: "error"; message: string };
 
@@ -33,7 +34,7 @@ export default function FaqBoard() {
     try {
       setLoad({ status: "ready", faqs: await listFaqs() });
     } catch (e) {
-      setLoad({ status: "error", message: e instanceof Error ? e.message : "FAQ를 불러오지 못했어요." });
+      setLoad({ status: "error", message: toUserMessage(e, "FAQ를 불러오지 못했어요.") });
     }
   }, []);
 
@@ -55,7 +56,7 @@ export default function FaqBoard() {
         const match = window.location.hash.match(/^#faq-(.+)$/);
         if (match) openFaq(decodeURIComponent(match[1]));
       })
-      .catch((e: unknown) => alive && setLoad({ status: "error", message: e instanceof Error ? e.message : "FAQ를 불러오지 못했어요." }));
+      .catch((e: unknown) => alive && setLoad({ status: "error", message: toUserMessage(e, "FAQ를 불러오지 못했어요.") }));
     return () => {
       alive = false;
     };
@@ -254,7 +255,7 @@ function FaqForm({
     try {
       await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "저장하지 못했어요.");
+      setError(toUserMessage(e, "저장하지 못했어요."));
       setBusy(false);
     }
   }

@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { completeOnboarding, NICKNAME_MAX, PRIVACY_VERSION, safeNext, signOut, validateNickname } from "@/lib/account";
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
+import { toUserMessage } from "@/lib/user-error";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -43,7 +44,7 @@ export default function OnboardingPage() {
       await completeOnboarding({ nickname, practiceSync, practiceContent });
       router.replace(next());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+      setError(toUserMessage(err, "저장하지 못했어요. 잠시 뒤 다시 시도해 주세요."));
       setBusy(false);
     }
   }

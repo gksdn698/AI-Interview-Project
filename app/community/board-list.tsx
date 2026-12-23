@@ -16,6 +16,7 @@ import {
   type InterviewExperience,
   type InterviewResult,
 } from "@/lib/posts";
+import { toUserMessage } from "@/lib/user-error";
 
 const BOARD_DESCRIPTIONS: Record<Board, string> = {
   notice: "take2 소식과 업데이트를 알려드려요.",
@@ -43,7 +44,7 @@ export default function BoardList() {
         setError(null);
       })
       .catch((e: unknown) => {
-        if (alive) setError({ board, message: e instanceof Error ? e.message : "글 목록을 불러오지 못했어요." });
+        if (alive) setError({ board, message: toUserMessage(e, "글 목록을 불러오지 못했어요.") });
       });
     return () => {
       alive = false;
@@ -57,7 +58,7 @@ export default function BoardList() {
       const next = await listPosts(board, list.page + 1);
       setList({ board, posts: [...list.posts, ...next.posts], page: list.page + 1, hasMore: next.hasMore });
     } catch (e) {
-      setError({ board, message: e instanceof Error ? e.message : "글 목록을 더 불러오지 못했어요." });
+      setError({ board, message: toUserMessage(e, "글 목록을 더 불러오지 못했어요.") });
     } finally {
       setLoadingMore(false);
     }

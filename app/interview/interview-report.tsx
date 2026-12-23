@@ -9,6 +9,7 @@ import type { InterviewMode, InterviewQuestion, InterviewRole, InterviewType } f
 import { buildPracticeRecordPayload, hasAnyAnswer, type AnswerMode } from "@/lib/practice-records";
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
+import { AI_FEEDBACK_UNAVAILABLE, isNetworkError, NETWORK_ERROR_MESSAGE, toUserMessage } from "@/lib/user-error";
 
 type PracticeSaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -27,8 +28,9 @@ function formatDuration(seconds: number) {
   return `${seconds.toFixed(1)}초`;
 }
 
-// 서버가 기본 모델과 flash-lite 모델로 두 번 시도한 뒤에도 실패하면 보여 주는 안내.
-const AI_FEEDBACK_UNAVAILABLE = "AI 피드백을 잠시 쓸 수 없어요.";
+// 서버는 기본 모델(8초) → flash-lite(7초)로 시도하므로, 이 시간 안에 답이 없으면 화면에서 요청을 끊습니다.
+const AI_FEEDBACK_CLIENT_TIMEOUT_MS = 30_000;
+const AI_FEEDBACK_TIMEOUT = "AI 응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요.";
 const AI_FEEDBACK_LOADING = "AI가 답변을 분석하고 있어요";
 
 export default function InterviewReport({
@@ -181,7 +183,7 @@ export default function InterviewReport({
           savedSessionId.current = null;
           if (cleanupError) {
             throw new Error(
-              `문항별 기록을 저장하지 못했고 연습 요약을 정리하지 못했어요. 마이페이지에서 해당 기록을 삭제해 주세요. ${cleanupError.message}`,
+              "문항별 기록을 저장하지 못했고 연습 요약을 정리하지 못했어요. 마이페이지에서 해당 기록을 삭제해 주세요.",
             );
           }
           throw recordsError;
@@ -194,9 +196,7 @@ export default function InterviewReport({
       setPracticeSaveStatus("saved");
     } catch (error) {
       saveStarted.current = false;
-      setPracticeSaveError(
-        error instanceof Error ? error.message : "연습 기록을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
-      );
+      setPracticeSaveError(toUserMessage(error, "연습 기록을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
       setPracticeSaveStatus("error");
     }
   }, [
@@ -224,11 +224,7 @@ export default function InterviewReport({
       await persistContent(savedSessionId.current, feedbackRef.current);
       setFeedbackSaveError(null);
     } catch (error) {
-      setFeedbackSaveError(
-        error instanceof Error
-          ? `마이페이지에 저장하지 못했어요: ${error.message}`
-          : "마이페이지에 저장하지 못했어요.",
-      );
+      setFeedbackSaveError(toUserMessage(error, "마이페이지에 저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
     }
   }
 
@@ -269,6 +265,11 @@ export default function InterviewReport({
       return;
     }
 
+    if (isNetworkError(null)) {
+      setFeedbackError(NETWORK_ERROR_MESSAGE);
+      return;
+    }
+
     setLoadingFeedback(true);
     setFeedbackError(null);
     const requestBody: FeedbackRequest = { role, type, mode, items: requestItems };
@@ -279,11 +280,15 @@ export default function InterviewReport({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(AI_FEEDBACK_CLIENT_TIMEOUT_MS),
       });
       const payload: unknown = await response.json().catch(() => undefined);
 
       if (!response.ok || !isFeedbackResponse(payload)) {
-        setFeedbackError(AI_FEEDBACK_UNAVAILABLE);
+        // 서버가 이유별 한국어 안내(사용량 초과, 혼잡 등)를 주면 그대로 보여 줍니다.
+        const serverMessage =
+          typeof payload === "object" && payload !== null && "error" in payload ? payload.error : null;
+        setFeedbackError(toUserMessage(serverMessage, AI_FEEDBACK_UNAVAILABLE));
         return;
       }
 
@@ -293,16 +298,18 @@ export default function InterviewReport({
       if (account.status === "ready" && account.practiceContent && savedSessionId.current) {
         try {
           await persistContent(savedSessionId.current, payload);
-        } catch (error) {
-          setFeedbackSaveError(
-            error instanceof Error
-              ? `피드백은 만들었지만 마이페이지에 저장하지 못했어요: ${error.message}`
-              : "피드백은 만들었지만 마이페이지에 저장하지 못했어요.",
-          );
+        } catch {
+          setFeedbackSaveError("피드백은 만들었지만 마이페이지에 저장하지 못했어요.");
         }
       }
-    } catch {
-      setFeedbackError(AI_FEEDBACK_UNAVAILABLE);
+    } catch (error) {
+      setFeedbackError(
+        isNetworkError(error)
+          ? NETWORK_ERROR_MESSAGE
+          : error instanceof Error && error.name === "TimeoutError"
+            ? AI_FEEDBACK_TIMEOUT
+            : AI_FEEDBACK_UNAVAILABLE,
+      );
     } finally {
       setLoadingFeedback(false);
     }

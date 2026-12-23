@@ -30,6 +30,7 @@ import {
   type PostViewer,
   type ReviewRole,
 } from "@/lib/posts";
+import { toUserMessage } from "@/lib/user-error";
 
 type EditLoad = { id: string; post: Post | null; error?: string };
 
@@ -46,7 +47,7 @@ export default function PostEditor() {
     getPost(editId)
       .then((post) => alive && setEditLoad({ id: editId, post }))
       .catch((e: unknown) =>
-        alive && setEditLoad({ id: editId, post: null, error: e instanceof Error ? e.message : "글을 불러오지 못했어요." }),
+        alive && setEditLoad({ id: editId, post: null, error: toUserMessage(e, "글을 불러오지 못했어요.") }),
       );
     return () => {
       alive = false;
@@ -171,7 +172,7 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
       // 올리거나 고친 뒤에는 그 게시판 목록(공지사항 / 면접 후기)으로 돌아갑니다.
       router.replace(`/community?board=${board}`);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setSaveError(toUserMessage(err, "저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
       setSaving(false);
     }
   }

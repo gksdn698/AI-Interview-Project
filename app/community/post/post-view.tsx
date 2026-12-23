@@ -7,6 +7,7 @@ import { AuthorName, Chip, Difficulty, ExperienceBadge, ResultBadge } from "@/ap
 import { CenterMessage, useCommunityViewer } from "@/app/community/community-shell";
 import { deletePost, formatPostDate, getPost, type Post } from "@/lib/community";
 import { BOARD_LABELS, canManagePost, formatInterviewMonth } from "@/lib/posts";
+import { toUserMessage } from "@/lib/user-error";
 
 type LoadState =
   | { id: string; status: "ready"; post: Post }
@@ -35,7 +36,7 @@ function PostDetail({ id }: { id: string }) {
         if (alive) setState(post ? { id, status: "ready", post } : { id, status: "missing" });
       })
       .catch((e: unknown) => {
-        if (alive) setState({ id, status: "error", message: e instanceof Error ? e.message : "글을 불러오지 못했어요." });
+        if (alive) setState({ id, status: "error", message: toUserMessage(e, "글을 불러오지 못했어요.") });
       });
     return () => {
       alive = false;
@@ -62,7 +63,7 @@ function PostDetail({ id }: { id: string }) {
       setConfirming(false);
       router.replace(`/community?board=${post.board}`);
     } catch (e) {
-      setDeleteError(e instanceof Error ? e.message : "글을 지우지 못했어요.");
+      setDeleteError(toUserMessage(e, "글을 지우지 못했어요."));
       setDeleting(false);
       setConfirming(false);
     }

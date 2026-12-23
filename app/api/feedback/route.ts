@@ -3,6 +3,7 @@ import { groundFillerWordAdvice, normalizeFillerTerminology } from "@/lib/feedba
 import { isFeedbackResponse, type FeedbackRequest, type FeedbackResponse } from "@/lib/feedback";
 import { isInterviewMode, isInterviewRole, isInterviewType } from "@/lib/interview-options";
 import { requestGeminiJsonQuick } from "@/lib/gemini-json";
+import { aiFailureMessage } from "@/lib/user-error";
 
 // 기본 모델 8초 + flash-lite 7초에 여유를 둡니다.
 export const maxDuration = 30;
@@ -57,8 +58,6 @@ const FEEDBACK_SCHEMA = {
   },
   required: ["summary", "items"],
 } as const;
-
-const AI_FEEDBACK_UNAVAILABLE = "AI 피드백을 잠시 쓸 수 없어요.";
 
 function jsonResponse(body: unknown, status = 200) {
   return Response.json(body, {
@@ -156,8 +155,14 @@ export async function POST(request: Request) {
     maxOutputTokens: 8192,
   });
   if (!generated.ok) {
-    // 두 번 다 실패하면 이유와 상관없이 같은 안내를 보여 줍니다. 자세한 원인은 서버 로그에 남아요.
-    return jsonResponse({ error: AI_FEEDBACK_UNAVAILABLE }, generated.code === "invalid_key" ? 500 : 503);
+    // 이유별로 안내 문구를 나눕니다 (사용량 초과 / 혼잡 / 응답 오류). 키 문제 같은 내부 원인은 일반 문구로 가리고 서버 로그에만 남겨요.
+    const status =
+      generated.code === "rate_limited"
+        ? 429
+        : generated.code === "invalid_key" || generated.code === "missing_key"
+          ? 500
+          : 503;
+    return jsonResponse({ error: aiFailureMessage(generated.code) }, status);
   }
 
   const result = generated.value;

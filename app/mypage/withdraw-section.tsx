@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import { deleteMyAccount } from "@/lib/account";
+import { toUserMessage } from "@/lib/user-error";
 
 const CONFIRM_WORD = "탈퇴";
 
@@ -27,7 +28,7 @@ export default function WithdrawSection({ isAdmin, onWithdrawn }: { isAdmin: boo
       await deleteMyAccount();
       onWithdrawn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "탈퇴하지 못했어요.");
+      setError(toUserMessage(e, "탈퇴하지 못했어요."));
       setBusy(false);
     }
   }

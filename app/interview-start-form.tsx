@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   getPreparedPressureQuestionSet,
   isPressureQuestionSet,
@@ -27,9 +27,15 @@ type InterviewStartFormProps = {
 export default function InterviewStartForm({ mode, onModeChange }: InterviewStartFormProps) {
   const router = useRouter();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // 시작 버튼을 여러 번 눌러 면접이 두 번 열리지 않게 막습니다.
+  // 뒤로 가기로 돌아왔을 때 버튼이 계속 막혀 있지 않도록 잠시 뒤 풀어 줍니다.
+  const [starting, setStarting] = useState(false);
+  // 화면이 다시 그려지기 전에 연달아 눌러도 바로 막히도록 ref도 함께 씁니다.
+  const startingRef = useRef(false);
 
   function startInterview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (startingRef.current) return;
     setErrorMessage(null);
 
     const formData = new FormData(event.currentTarget);
@@ -46,8 +52,17 @@ export default function InterviewStartForm({ mode, onModeChange }: InterviewStar
       mode,
       session: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
     });
-    if (mode === "standard") {
+    const go = () => {
+      startingRef.current = true;
+      setStarting(true);
+      window.setTimeout(() => {
+        startingRef.current = false;
+        setStarting(false);
+      }, 3000);
       router.push(`/interview?${params.toString()}`);
+    };
+    if (mode === "standard") {
+      go();
       return;
     }
 
@@ -59,7 +74,7 @@ export default function InterviewStartForm({ mode, onModeChange }: InterviewStar
       }
 
       window.sessionStorage.setItem(PRESSURE_QUESTIONS_STORAGE_KEY, JSON.stringify(questionSet));
-      router.push(`/interview?${params.toString()}`);
+      go();
     } catch {
       setErrorMessage("준비된 질문을 현재 탭에 임시 저장할 수 없어요. 브라우저 설정을 확인해 주세요.");
     }
@@ -118,9 +133,10 @@ export default function InterviewStartForm({ mode, onModeChange }: InterviewStar
 
       <button
         type="submit"
-        className="mt-2 h-14 rounded-xl bg-orange-500 px-6 text-base font-semibold text-white transition hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2"
+        disabled={starting}
+        className="mt-2 h-14 rounded-xl bg-orange-500 px-6 text-base font-semibold text-white transition hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70"
       >
-        {mode === "pressure" ? "압박면접 시작하기" : "면접 시작하기"}
+        {starting ? "면접장으로 이동 중…" : mode === "pressure" ? "압박면접 시작하기" : "면접 시작하기"}
       </button>
     </form>
   );
