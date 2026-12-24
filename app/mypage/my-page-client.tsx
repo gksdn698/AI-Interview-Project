@@ -385,9 +385,16 @@ export default function MyPageClient() {
           <h1 className="text-3xl font-bold tracking-tight">마이페이지</h1>
           <p className="mt-2 text-sm text-zinc-500">{account.nickname}님의 면접 연습 기록</p>
         </div>
-        <Link href="/" className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold dark:border-zinc-700">
-          면접 연습하기
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {account.isAdmin && (
+            <Link href="/admin/stats" className="rounded-xl bg-[#1f2d3d] px-4 py-2 text-sm font-semibold text-orange-200 hover:bg-[#2a3b4f]">
+              서비스 통계
+            </Link>
+          )}
+          <Link href="/" className="rounded-xl border border-zinc-300 px-4 py-2 text-sm font-semibold dark:border-zinc-700">
+            면접 연습하기
+          </Link>
+        </div>
       </header>
 
       <section className="mt-7 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">

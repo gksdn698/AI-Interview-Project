@@ -93,6 +93,7 @@
 | 게시글 관리 | 공지 작성, 다른 사람 글 수정·삭제 |
 | FAQ 관리 | `/faq`에서 FAQ 추가, 수정, 숨기기, 삭제 |
 | 활동 기록 | 관리자 지정·해제와 다른 사람 글 수정·삭제를 `admin_audit_log`에 자동 기록, 1년 뒤 자동 삭제 |
+| 서비스 통계 | `/admin/stats` (마이페이지의 "서비스 통계" 버튼). 오늘 실시간 숫자, 최근 7·30·90일 요약(면접 완료율, AI 피드백 성공률·평균 시간, 오류), 일별 접속·면접·오류 그래프와 표, 최근 오류·경고 20건 |
 
 ### 서비스 로그
 
@@ -176,6 +177,7 @@
 | `faqs` | FAQ 질문, 답변, 카테고리, 공개 여부 |
 | `service_logs` | 서비스 로그 (관리자만 조회) |
 | `service_log_rate_limits` | 로그 요청 빈도 제한 카운터 (IP는 해시만, 접근 불가) |
+| `service_daily_stats` | 로그 일별 집계 (방문, 면접 시작·완료, AI 성공·실패, 오류 수 등). 매일 00:30 KST 자동 갱신, 관리자만 조회 |
 
 모든 사용자 데이터는 Auth 사용자 삭제 시 함께 삭제됩니다(`on delete cascade`). SQL은 `supabase/migrations/`에 있으며 Supabase SQL Editor에서 순서대로 실행합니다.
 
@@ -191,6 +193,7 @@
 | `/mypage` | 닉네임, 동의 관리, 연습 기록, 회원 탈퇴 |
 | `/signup`, `/onboarding` | 가입과 동의 |
 | `/privacy` | 개인정보 처리방침 |
+| `/admin/stats` | 서비스 통계 (관리자만) |
 
 ## 프로젝트 구조
 
@@ -208,6 +211,7 @@ app/
   mypage/                 ← 마이페이지, 회원 탈퇴
   signup/, onboarding/, auth/callback/ ← 가입과 로그인
   privacy/                ← 개인정보 처리방침
+  admin/stats/            ← 관리자 서비스 통계 (SVG 차트)
   api/feedback/           ← Gemini 피드백 API (키는 서버에서만 사용)
   api/follow-up/          ← Gemini 꼬리질문 API
 instrumentation-client.ts ← 페이지 접속·처리되지 않은 오류 로그
@@ -221,6 +225,7 @@ lib/
   follow-up.ts            ← AI 꼬리질문 요청·응답 검증
   user-error.ts           ← 사용자에게 보여 줄 오류 문구
   logger.ts               ← 공통 로그 함수 sendLog()
+  admin-stats.ts          ← 통계 화면 계산 (기간, 완료율, 평균 시간)
 data/questions.json       ← 질문 은행
 supabase/migrations/      ← 테이블, RLS, 자동 삭제 SQL
 supabase/functions/log-event/ ← 로그 저장 Edge Function (검증, 빈도 제한)
