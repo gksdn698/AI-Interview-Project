@@ -8,9 +8,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AuthButton from "@/app/auth-button";
 import MobileQrButton from "@/app/mobile-qr-button";
+import { useAccount } from "@/lib/use-account";
 
 type MenuGroup = {
   label: string;
@@ -59,6 +60,24 @@ const MENU: MenuGroup[] = [
   },
 ];
 
+/** 관리자에게만 마이페이지 메뉴 아래 "서비스 통계"를 보여 줍니다. 실제 권한은 DB(RLS)가 확인합니다. */
+function menuFor(isAdmin: boolean): MenuGroup[] {
+  if (!isAdmin) return MENU;
+  return MENU.map((group) =>
+    group.href === "/mypage"
+      ? {
+          ...group,
+          match: (p: string) => group.match(p) || p.startsWith("/admin"),
+          // 관리자는 이미 가입했으니 회원가입 대신 서비스 통계를 보여 줍니다.
+          items: [
+            ...group.items.filter((item) => item.href !== "/signup"),
+            { label: "서비스 통계", href: "/admin/stats" },
+          ],
+        }
+      : group,
+  );
+}
+
 const HIDDEN_PREFIXES = ["/interview", "/auth"];
 /** 이 너비보다 좁으면 밀어서 여는 메뉴를 씁니다 (Tailwind lg 기준). */
 const NARROW_QUERY = "(max-width: 1023.98px)";
@@ -85,6 +104,9 @@ export default function SiteHeader() {
 function HeaderBar({ pathname }: { pathname: string }) {
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { account } = useAccount();
+  const isAdmin = account.status === "ready" && account.isAdmin;
+  const menu = useMemo(() => menuFor(isAdmin), [isAdmin]);
 
   useEffect(() => {
     if (!megaOpen && !mobileOpen) return;
@@ -155,7 +177,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
           {/* 넓은 화면 메뉴 */}
           <nav aria-label="주 메뉴" className="hidden h-full flex-1 justify-center lg:flex">
             <ul className="flex h-full" onMouseEnter={() => setMegaOpen(true)} onFocus={() => setMegaOpen(true)}>
-              {MENU.map((group) => {
+              {menu.map((group) => {
                 const active = group.match(pathname);
                 return (
                   <li key={group.label} className="relative h-full w-40">
@@ -224,7 +246,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
 
       </header>
 
-      <MobileDrawer open={mobileOpen} pathname={pathname} onClose={close} />
+      <MobileDrawer open={mobileOpen} pathname={pathname} menu={menu} onClose={close} />
     </>
   );
 }
@@ -242,7 +264,17 @@ function MenuIcon({ open }: { open: boolean }) {
 }
 
 /** 좁은 화면 메뉴. 왼쪽에서 밀려 나오고, 뒤의 어두운 부분을 누르면 닫힙니다. */
-function MobileDrawer({ open, pathname, onClose }: { open: boolean; pathname: string; onClose: () => void }) {
+function MobileDrawer({
+  open,
+  pathname,
+  menu,
+  onClose,
+}: {
+  open: boolean;
+  pathname: string;
+  menu: MenuGroup[];
+  onClose: () => void;
+}) {
   return (
     <div className="lg:hidden" inert={!open}>
       <div
@@ -275,7 +307,7 @@ function MobileDrawer({ open, pathname, onClose }: { open: boolean; pathname: st
             <AuthButton />
           </div>
           <nav aria-label="전체 메뉴">
-            {MENU.map((group) => (
+            {menu.map((group) => (
               <div key={group.label} className="border-b border-stone-100 py-4 last:border-b-0 dark:border-zinc-900">
                 <Link
                   href={group.href}
