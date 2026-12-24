@@ -31,6 +31,7 @@ import {
   type ReviewRole,
 } from "@/lib/posts";
 import { toUserMessage } from "@/lib/user-error";
+import { errorCodeOf, sendLog, startTimer } from "@/lib/logger";
 
 type EditLoad = { id: string; post: Post | null; error?: string };
 
@@ -46,9 +47,10 @@ export default function PostEditor() {
     let alive = true;
     getPost(editId)
       .then((post) => alive && setEditLoad({ id: editId, post }))
-      .catch((e: unknown) =>
-        alive && setEditLoad({ id: editId, post: null, error: toUserMessage(e, "글을 불러오지 못했어요.") }),
-      );
+      .catch((e: unknown) => {
+        sendLog({ event: "data_load", level: "error", errorCode: errorCodeOf(e) });
+        if (alive) setEditLoad({ id: editId, post: null, error: toUserMessage(e, "글을 불러오지 못했어요.") });
+      });
     return () => {
       alive = false;
     };
@@ -162,9 +164,11 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
     setSaveError(null);
     if (hasPostErrors(errors) || saving) return;
     setSaving(true);
+    const elapsedMs = startTimer();
     try {
       if (existing) await updatePost(existing.id, input);
       else await createPost(input);
+      sendLog({ event: "post_save", level: "info", durationMs: elapsedMs() });
       // Next.js가 이 화면 상태를 보관하므로, 다시 들어왔을 때 "저장하는 중"이나 이전 입력이 남지 않게 비웁니다.
       setSaving(false);
       setSubmitted(false);
@@ -172,6 +176,7 @@ function PostForm({ viewer, existing, board: newBoard }: { viewer: PostViewer; e
       // 올리거나 고친 뒤에는 그 게시판 목록(공지사항 / 면접 후기)으로 돌아갑니다.
       router.replace(`/community?board=${board}`);
     } catch (err) {
+      sendLog({ event: "post_save", level: "error", durationMs: elapsedMs(), errorCode: errorCodeOf(err) });
       setSaveError(toUserMessage(err, "저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
       setSaving(false);
     }

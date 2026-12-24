@@ -8,6 +8,7 @@ import { CenterMessage, useCommunityViewer } from "@/app/community/community-she
 import { deletePost, formatPostDate, getPost, type Post } from "@/lib/community";
 import { BOARD_LABELS, canManagePost, formatInterviewMonth } from "@/lib/posts";
 import { toUserMessage } from "@/lib/user-error";
+import { errorCodeOf, sendLog } from "@/lib/logger";
 
 type LoadState =
   | { id: string; status: "ready"; post: Post }
@@ -36,6 +37,7 @@ function PostDetail({ id }: { id: string }) {
         if (alive) setState(post ? { id, status: "ready", post } : { id, status: "missing" });
       })
       .catch((e: unknown) => {
+        sendLog({ event: "data_load", level: "error", errorCode: errorCodeOf(e) });
         if (alive) setState({ id, status: "error", message: toUserMessage(e, "글을 불러오지 못했어요.") });
       });
     return () => {

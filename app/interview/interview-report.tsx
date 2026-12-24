@@ -10,6 +10,7 @@ import { buildPracticeRecordPayload, hasAnyAnswer, type AnswerMode } from "@/lib
 import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
 import { AI_FEEDBACK_UNAVAILABLE, isNetworkError, NETWORK_ERROR_MESSAGE, toUserMessage } from "@/lib/user-error";
+import { apiFailLevel, errorCodeOf, sendLog, startTimer } from "@/lib/logger";
 
 type PracticeSaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -124,6 +125,7 @@ export default function InterviewReport({
     saveStarted.current = true;
     setPracticeSaveStatus("saving");
     setPracticeSaveError(null);
+    const elapsedMs = startTimer();
 
     try {
       if (account.status !== "ready" || (!account.practiceSync && !account.practiceContent)) {
@@ -194,7 +196,9 @@ export default function InterviewReport({
         await persistContent(sessionId, feedbackRef.current);
       }
       setPracticeSaveStatus("saved");
+      sendLog({ event: "practice_save", level: "info", durationMs: elapsedMs() });
     } catch (error) {
+      sendLog({ event: "practice_save", level: "error", durationMs: elapsedMs(), errorCode: errorCodeOf(error) });
       saveStarted.current = false;
       setPracticeSaveError(toUserMessage(error, "연습 기록을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."));
       setPracticeSaveStatus("error");
@@ -273,6 +277,7 @@ export default function InterviewReport({
     setLoadingFeedback(true);
     setFeedbackError(null);
     const requestBody: FeedbackRequest = { role, type, mode, items: requestItems };
+    const elapsedMs = startTimer();
 
     try {
       // 재시도는 서버가 맡습니다 (기본 모델 8초 → 실패 시 flash-lite 7초, 한 번만).
@@ -289,8 +294,11 @@ export default function InterviewReport({
         const serverMessage =
           typeof payload === "object" && payload !== null && "error" in payload ? payload.error : null;
         setFeedbackError(toUserMessage(serverMessage, AI_FEEDBACK_UNAVAILABLE));
+        const errorCode = response.ok ? "invalid_response" : `http_${response.status}`;
+        sendLog({ event: "ai_feedback", level: apiFailLevel(response.status), durationMs: elapsedMs(), statusCode: response.status, errorCode });
         return;
       }
+      sendLog({ event: "ai_feedback", level: "info", durationMs: elapsedMs(), statusCode: response.status });
 
       feedbackRef.current = payload;
       setFeedback(payload);
@@ -303,6 +311,8 @@ export default function InterviewReport({
         }
       }
     } catch (error) {
+      const errorCode = errorCodeOf(error);
+      sendLog({ event: "ai_feedback", level: apiFailLevel(undefined, errorCode), durationMs: elapsedMs(), errorCode });
       setFeedbackError(
         isNetworkError(error)
           ? NETWORK_ERROR_MESSAGE

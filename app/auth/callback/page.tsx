@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { loadAccount, safeNext } from "@/lib/account";
+import { errorCodeOf, sendLog } from "@/lib/logger";
 import { getSupabase } from "@/lib/supabase";
 import { toUserMessage } from "@/lib/user-error";
 
@@ -33,6 +34,7 @@ export default function AuthCallbackPage() {
       if (!data.session) throw new Error("로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.");
 
       const account = await loadAccount();
+      sendLog({ event: "login_callback", level: "info" });
       if (!alive) return;
       if (account.status === "needs-onboarding") {
         router.replace(`/onboarding?next=${encodeURIComponent(next)}`);
@@ -40,6 +42,7 @@ export default function AuthCallbackPage() {
         router.replace(next);
       }
     })().catch((e: unknown) => {
+      sendLog({ event: "login_callback", level: "error", errorCode: errorCodeOf(e) });
       if (alive) setError(toUserMessage(e, "로그인 중 문제가 생겼어요."));
     });
     return () => {

@@ -12,6 +12,7 @@ import { getSupabase } from "@/lib/supabase";
 import { useAccount } from "@/lib/use-account";
 import WithdrawSection from "@/app/mypage/withdraw-section";
 import { toUserMessage } from "@/lib/user-error";
+import { errorCodeOf, sendLog } from "@/lib/logger";
 
 type SavedPracticeRecord = {
   sessionId: string;
@@ -227,6 +228,7 @@ export default function MyPageClient() {
 
     void loadRecords()
       .catch((error: unknown) => {
+        sendLog({ event: "data_load", level: "error", errorCode: errorCodeOf(error) });
         if (active) {
           setSessionsUserId(null);
           setRecordsErrorUserId(userId);

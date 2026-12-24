@@ -15,6 +15,7 @@ import {
   roles,
   type InterviewMode,
 } from "@/lib/interview-options";
+import { sendLog } from "@/lib/logger";
 
 const selectClass =
   "mt-2 w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-orange-950";
@@ -59,6 +60,7 @@ export default function InterviewStartForm({ mode, onModeChange }: InterviewStar
         startingRef.current = false;
         setStarting(false);
       }, 3000);
+      sendLog({ event: "interview_start" });
       router.push(`/interview?${params.toString()}`);
     };
     if (mode === "standard") {

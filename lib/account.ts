@@ -3,6 +3,7 @@
 // 구글에서 받은 이름과 프로필 사진은 쓰지도 저장하지도 않습니다.
 
 import { getSupabase } from "@/lib/supabase";
+import { sendLog } from "@/lib/logger";
 
 /** 개인정보 처리방침 버전. /privacy 내용을 바꾸면 올리고, 다시 동의를 받습니다. */
 export const PRIVACY_VERSION = "2026-12-v9";
@@ -69,6 +70,7 @@ export async function loadAccount(): Promise<AccountState> {
 export async function signInWithGoogle(next = "/") {
   const supabase = getSupabase();
   if (!supabase) throw new Error("로그인 기능이 설정되지 않았어요.");
+  sendLog({ event: "login_start" });
   const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext(next))}`;
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",

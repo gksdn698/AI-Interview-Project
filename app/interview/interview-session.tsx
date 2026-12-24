@@ -18,6 +18,7 @@ import { isPressureQuestionSet } from "@/lib/pressure-questions";
 import { type AnswerMode } from "@/lib/practice-records";
 import { FOLLOW_UP_ANSWER_MIN, followUpId, insertAfter, isFollowUpResponse } from "@/lib/follow-up";
 import { isNetworkError, NETWORK_ERROR_MESSAGE, REQUEST_TIMEOUT_MESSAGE, toUserMessage } from "@/lib/user-error";
+import { apiFailLevel, errorCodeOf, sendLog, startTimer } from "@/lib/logger";
 import InterviewerAvatar, { PRESSURE_PANEL_MEMBERS } from "./interviewer-avatar";
 import InterviewReport from "./interview-report";
 
@@ -124,6 +125,12 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   const lastAdvanceAt = useRef(0);
   const followUpInFlight = useRef(false);
   const answerPrefix = useRef("");
+  // 면접 시작부터 끝까지 걸린 시간 (interview_complete 로그용)
+  const interviewTimer = useRef<(() => number) | null>(null);
+
+  useEffect(() => {
+    interviewTimer.current = startTimer();
+  }, []);
 
   useEffect(() => {
     if (!listening) return;
@@ -337,6 +344,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     const parent = question;
     const parentIndex = currentIndex;
     const trimmedAnswer = answer.trim();
+    const elapsedMs = startTimer();
     try {
       const response = await fetch("/api/follow-up", {
         method: "POST",
@@ -349,8 +357,11 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
         const serverMessage =
           typeof payload === "object" && payload !== null && "error" in payload ? payload.error : null;
         setFollowUpError(toUserMessage(serverMessage, "AI 꼬리질문을 만들지 못했어요. 그냥 다음 질문으로 넘어가도 돼요."));
+        const errorCode = response.ok ? "invalid_response" : `http_${response.status}`;
+        sendLog({ event: "ai_follow_up", level: apiFailLevel(response.status), durationMs: elapsedMs(), statusCode: response.status, errorCode });
         return;
       }
+      sendLog({ event: "ai_follow_up", level: "info", durationMs: elapsedMs(), statusCode: response.status });
 
       // 지금 답변을 저장하고, 원래 질문 바로 뒤에 꼬리질문을 끼워 넣은 뒤 그 질문으로 넘어갑니다.
       const followUp: SessionQuestion = {
@@ -378,6 +389,8 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
       setSpeechMessage(null);
       setInterimText("");
     } catch (error) {
+      const errorCode = errorCodeOf(error);
+      sendLog({ event: "ai_follow_up", level: apiFailLevel(undefined, errorCode), durationMs: elapsedMs(), errorCode });
       setFollowUpError(
         isNetworkError(error)
           ? NETWORK_ERROR_MESSAGE
@@ -422,6 +435,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     setAnswerModes(updatedAnswerModes);
 
     if (currentIndex === sessionQuestions.length - 1) {
+      sendLog({ event: "interview_complete", durationMs: interviewTimer.current?.() });
       setCompleted(true);
       return;
     }
@@ -448,6 +462,7 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     setAnswer("");
     setElapsed(0);
     setCompleted(false);
+    interviewTimer.current = startTimer();
     setErrorMessage(null);
     setEmptyNotice(null);
     setSpeechMessage(null);
