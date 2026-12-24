@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# class worksheets (contain real names, not part of the app)
+docs/*.docx
