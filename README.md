@@ -2,6 +2,7 @@
 
 > 프로젝트 이름: take2
 > 배포 주소: https://ai-interview-project-delta.vercel.app
+> 상태: 개발 마무리 (2026-12-24)
 
 가입 없이 바로 쓰는, 한국어 말 습관까지 분석해 주는 음성 면접 연습 웹사이트입니다.
 구글 계정으로 가입하면 연습 기록을 저장하고, 면접 후기 커뮤니티에 참여할 수 있습니다.
@@ -25,6 +26,7 @@
 6. **FAQ 챗봇**: 버튼으로 고르는 자주 묻는 질문
 7. **관리자**: 공지와 FAQ 관리, 게시글 관리 (관리자 활동 기록 보관)
 8. **개인정보 보호**: 항목별 동의, 본인 데이터만 접근 가능, 회원 탈퇴 시 모든 기록 즉시 삭제
+9. **서비스 로그**: 페이지 접속, 주요 기능 실행, 기록 저장, API·프로그램 오류를 개인정보 없이 수집
 
 ## 차별점
 
@@ -71,7 +73,17 @@
 | 면접 후기 | 회사, 면접 단계, 난이도(1~5 중 하나), 면접 경험(긍정적/보통/부정적), 후기 본문. 제목은 "카카오 1차 면접 후기"처럼 자동 생성 |
 | FAQ 페이지 | `/faq`. 카테고리별 아코디언과 검색 |
 | FAQ 챗봇 | 오른쪽 아래 "궁금한 점" 버튼. 카테고리 → 질문을 눌러 정해진 답변을 보여 줌 (AI 호출 없음) |
-| 공통 헤더 | PC는 마우스를 올리면 전체 하위 메뉴가 펼쳐지는 메가 메뉴, 모바일은 ☰ 버튼이나 왼쪽→오른쪽 스와이프로 여는 왼쪽 메뉴 |
+| 공통 헤더 | PC는 마우스를 올리면 전체 하위 메뉴가 펼쳐지는 메가 메뉴, 모바일은 ☰ 버튼이나 왼쪽→오른쪽 스와이프로 여는 왼쪽 메뉴. 오른쪽에 휴대폰 아이콘(QR 버튼)과 마이페이지로 가는 닉네임 |
+| QR 코드로 휴대폰 이동 | 헤더의 휴대폰 아이콘을 누르면 지금 보고 있는 페이지의 QR 코드를 띄워, PC에서 보던 화면을 휴대폰으로 바로 열 수 있음 |
+
+### 안정성
+
+| 기능 | 설명 |
+| --- | --- |
+| 오프라인 안내 | 인터넷이 끊기면 모든 화면 아래쪽에 안내를 띄우고, 연결되면 저절로 사라짐 |
+| 오류 문구 정리 | 네트워크 끊김, 시간 초과, AI 사용량 초과·혼잡을 구분해 한국어로 안내. 라이브러리의 영어 오류 원문은 보여 주지 않음 (`lib/user-error.ts`) |
+| 중복 클릭 방지 | 면접 시작, 다음 질문, AI 요청 버튼을 연달아 눌러도 한 번만 처리 |
+| 긴 답변 제한 | 답변당 5,000자, AI 분석 요청 전체 20,000자 |
 
 ### 관리자
 
@@ -82,8 +94,26 @@
 | FAQ 관리 | `/faq`에서 FAQ 추가, 수정, 숨기기, 삭제 |
 | 활동 기록 | 관리자 지정·해제와 다른 사람 글 수정·삭제를 `admin_audit_log`에 자동 기록, 1년 뒤 자동 삭제 |
 
-### 아직 만들지 않은 기능
+### 서비스 로그
 
+| 항목 | 내용 |
+| --- | --- |
+| 수집 이벤트 | 페이지 접속(`page_view`), 면접 시작·완료, 로그인, AI 꼬리질문·AI 피드백 성공/실패, 연습 기록·게시글 저장, 데이터 불러오기 실패, 처리되지 않은 JS 오류 |
+| 기록 항목 | 이벤트명, 로그 레벨(info/warn/error), 페이지 경로, 처리 시간(ms), HTTP 상태 코드, 오류 코드, 발생 시간 |
+| 저장하지 않는 것 | user_id·이메일·닉네임, IP 원문, 쿼리스트링, 답변·질문·게시글 원문, 오류 메시지 원문, 비밀번호·키·토큰 |
+| 흐름 | 브라우저 `sendLog()`(`lib/logger.ts`) → Supabase Edge Function `log-event` → `service_logs` 테이블. 브라우저는 테이블에 직접 쓰지 못함 |
+| 남용 방지 | 이벤트·레벨 허용 목록, 필드 형식 검증, 허용 출처(Origin) 확인, 요청 2KB 제한, IP 해시당 1분 60건·전체 하루 20,000건 제한, 브라우저에서도 1분 30건으로 제한 |
+| 권한 | RLS 적용. 일반 사용자는 조회·수정·삭제 불가, 관리자만 조회 |
+| 장애 격리 | 로그 전송은 기다리지 않고 실패해도 무시하므로 서비스 기능에 영향 없음 |
+| 보유 기간 | 로그 90일, 빈도 제한 카운터 1일 (pg_cron 자동 삭제) |
+
+비회원도 로그를 남겨야 해서 Supabase 익명 인증도 검토했지만 쓰지 않았습니다. 익명 세션이 생기면 기존 로그인 화면이 비회원을 로그인한 사용자로 처리하고, 방문자마다 계정이 쌓이기 때문입니다. 로그에 사용자 식별값을 저장하지 않으므로 인증 대신 위의 남용 방지 장치를 씁니다.
+
+### 만들지 않은 기능
+
+프로젝트를 여기서 마무리하며 아래 기능은 만들지 않았습니다.
+
+- 채용공고를 붙여 넣으면 그 회사에 맞춘 면접 질문 생성
 - 데모 모드 (마이크 없이 샘플 면접 재생)
 - 음량 기반 멈춤 분석, 리포트 그래프, PDF 저장
 - 비로그인 사용자의 localStorage 기록 저장
@@ -108,13 +138,14 @@
 
 ## 개인정보 보호
 
-- 개인정보 처리방침: `/privacy` (현재 버전 `2026-12-v8`). 처리 위탁(Supabase, Vercel), 국외 이전(Google Gemini), 보유 기간, 파기, 보호책임자를 적었습니다.
-- AI 피드백은 사용자가 요청할 때 질문·답변 텍스트만 Gemini API로 보냅니다. 음성 파일은 보내지 않습니다. Gemini API 무료 등급에서는 입력과 출력이 Google의 제품 개선에 쓰일 수 있어 전송 전에 화면에서 알립니다.
+- 개인정보 처리방침: `/privacy` (현재 버전 `2026-12-v9`). 처리 위탁(Supabase, Vercel), 국외 이전(Google Gemini), 보유 기간, 파기, 보호책임자를 적었습니다.
+- AI 피드백과 AI 꼬리질문은 사용자가 요청할 때 질문·답변 텍스트만 Gemini API로 보냅니다. 음성 파일은 보내지 않습니다. Gemini API 무료 등급에서는 입력과 출력이 Google의 제품 개선에 쓰일 수 있어 전송 전에 화면에서 알립니다.
 - 크롬 음성 인식은 음성을 Google 서버로 보낼 수 있어 처리방침에 적었습니다.
-- Gemini API 키는 서버(Route Handler)에서만 씁니다. Supabase `service_role` 키는 사용하지 않습니다.
+- Gemini API 키는 서버(Route Handler)에서만 씁니다.
+- Supabase `service_role` 키는 로그 저장용 Edge Function 안에서만 씁니다. Supabase가 함수 환경변수로 넣어 주므로 프런트엔드 코드, `.env`, GitHub 어디에도 없습니다.
 - 구글에서 받은 이름과 프로필 사진은 저장하지 않습니다.
-- 모든 테이블에 RLS를 적용해 본인 데이터만 읽고 쓸 수 있게 했습니다.
-- 연습 기록과 관리자 활동 기록은 pg_cron으로 1년 뒤 자동 삭제합니다.
+- 모든 테이블에 RLS를 적용해 본인 데이터만 읽고 쓸 수 있게 했습니다. 서비스 로그는 관리자만 조회할 수 있습니다.
+- 연습 기록과 관리자 활동 기록은 1년, 서비스 로그는 90일 뒤 pg_cron으로 자동 삭제합니다.
 - 관리 문서는 [`docs/privacy/`](docs/privacy/)에 있습니다: 개인정보 관리대장, 접근권한 정의서, 외부 AI API 처리 현황표, 보호 테스트 결과서, 현행화 체크리스트.
 
 ## 기술 스택
@@ -125,7 +156,8 @@
 | 스타일 | Tailwind CSS 4 |
 | 음성 | Web Speech API (SpeechRecognition, speechSynthesis) |
 | LLM | Google Gemini API (`gemini-3.8-flash` 우선, `gemini-3.5-flash-lite`와 `gemini-3.6-flash` 대체, JSON 응답) |
-| 서버 API | Next.js Route Handler (`app/api/feedback`) |
+| 서버 API | Next.js Route Handler (`app/api/feedback`, `app/api/follow-up`, `app/api/pressure-questions`) |
+| 로그 수집 | Supabase Edge Function (Deno, `supabase/functions/log-event`) + Next.js `instrumentation-client.ts` |
 | 인증 | Supabase Auth (구글 로그인, `@supabase/ssr`) |
 | DB | Supabase PostgreSQL + RLS + pg_cron |
 | 배포 | Vercel (`main`에 푸시하면 자동 배포) |
@@ -142,6 +174,8 @@
 | `posts` | 공지사항과 면접 후기 |
 | `admin_audit_log` | 관리자 활동 기록 (일반 사용자는 접근 불가) |
 | `faqs` | FAQ 질문, 답변, 카테고리, 공개 여부 |
+| `service_logs` | 서비스 로그 (관리자만 조회) |
+| `service_log_rate_limits` | 로그 요청 빈도 제한 카운터 (IP는 해시만, 접근 불가) |
 
 모든 사용자 데이터는 Auth 사용자 삭제 시 함께 삭제됩니다(`on delete cascade`). SQL은 `supabase/migrations/`에 있으며 Supabase SQL Editor에서 순서대로 실행합니다.
 
@@ -162,8 +196,10 @@
 
 ```
 app/
-  layout.tsx              ← 공통 헤더, FAQ 챗봇 버튼
+  layout.tsx              ← 공통 헤더, FAQ 챗봇 버튼, 오프라인 안내
   site-header.tsx         ← 반응형 헤더 (메가 메뉴, 모바일 스와이프 메뉴)
+  mobile-qr-button.tsx    ← 지금 페이지를 휴대폰으로 여는 QR 버튼
+  offline-banner.tsx      ← 인터넷 끊김 안내
   faq-chat.tsx, faq-chat-widget.tsx ← 버튼식 FAQ 챗봇
   page.tsx                ← 면접 설정
   interview/              ← 면접 진행, 리포트, 면접관 아바타
@@ -173,6 +209,8 @@ app/
   signup/, onboarding/, auth/callback/ ← 가입과 로그인
   privacy/                ← 개인정보 처리방침
   api/feedback/           ← Gemini 피드백 API (키는 서버에서만 사용)
+  api/follow-up/          ← Gemini 꼬리질문 API
+instrumentation-client.ts ← 페이지 접속·처리되지 않은 오류 로그
 lib/
   analysis.ts             ← 말 속도, 한국어 말버릇 집계
   feedback.ts, gemini-json.ts ← AI 피드백 요청과 모델 대체 순서
@@ -180,8 +218,12 @@ lib/
   posts.ts, community.ts  ← 게시판
   faq.ts, faqs-db.ts      ← FAQ
   account.ts              ← 동의, 처리방침 버전, 회원 탈퇴
+  follow-up.ts            ← AI 꼬리질문 요청·응답 검증
+  user-error.ts           ← 사용자에게 보여 줄 오류 문구
+  logger.ts               ← 공통 로그 함수 sendLog()
 data/questions.json       ← 질문 은행
 supabase/migrations/      ← 테이블, RLS, 자동 삭제 SQL
+supabase/functions/log-event/ ← 로그 저장 Edge Function (검증, 빈도 제한)
 docs/privacy/             ← 개인정보 관리 문서
 ```
 
@@ -203,6 +245,16 @@ GEMINI_API_KEY=...
 ```
 
 Vercel에서는 **Settings → Environment Variables**에 같은 값을 넣고 다시 배포합니다.
+
+### 로그 수집 켜기 (선택)
+
+설정하지 않아도 앱은 그대로 동작하고 로그만 쌓이지 않습니다.
+
+1. Supabase SQL Editor에서 `supabase/migrations/20261224000000_service_logs.sql` 실행
+2. Edge Functions → Deploy a new function → 이름 `log-event`로 `supabase/functions/log-event/index.ts` 내용 배포, 함수 설정에서 **Verify JWT 끄기**
+   (CLI: `supabase functions deploy log-event --no-verify-jwt`)
+3. Edge Functions → Secrets에 `LOG_ALLOWED_ORIGINS`(허용 출처, 쉼표로 구분)와 `LOG_IP_SALT`(긴 임의 문자열) 추가
+4. 확인: `select * from service_logs order by id desc limit 20;`
 
 ## 지원 환경
 
