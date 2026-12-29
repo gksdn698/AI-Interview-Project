@@ -41,7 +41,7 @@
 | 기능 | 설명 |
 | --- | --- |
 | 질문 출제 | 직무와 면접 유형을 고르면 질문 은행(`data/questions.json`)에서 질문을 냄 |
-| 자막과 음성 | 질문을 자막으로 표시하고, 브라우저 speechSynthesis로 읽어 줌 |
+| 자막과 음성 | 질문을 자막으로 표시하고, 미리 만든 AI 음성 파일로 읽어 줌. 파일이 없는 질문(AI 꼬리질문 등)은 브라우저 speechSynthesis 사용 |
 | 버튼식 음성 답변 | "답변 시작"/"답변 끝" 버튼으로 녹음 구간을 정하고 Web Speech API로 받아 적음 |
 | 텍스트 답변 | 마이크를 쓸 수 없으면 타이핑으로 답변 (이때는 말 속도를 계산하지 않음) |
 | 압박 면접 | 실무 면접관·팀 리드·인사 담당자 3명이 앱에 준비된 질문을 나눠 묻는 3대1 면접 |
@@ -250,6 +250,19 @@ GEMINI_API_KEY=...
 ```
 
 Vercel에서는 **Settings → Environment Variables**에 같은 값을 넣고 다시 배포합니다.
+
+### 면접관 음성 만들기
+
+준비된 질문 78개의 음성은 [Supertonic 3](https://github.com/supertone-inc/supertonic)로 미리 만들어 `public/question-audio/`에 넣어 두었습니다. 컴퓨터에서 직접 만들므로 API 키와 사용량 제한이 없습니다.
+
+```bash
+pip install supertonic   # 처음 한 번
+npm run audio            # 새 질문이나 문구가 바뀐 질문만 만듦
+```
+
+- 질문 문구를 바꾸고 음성을 다시 만들지 않으면 `npm test`가 실패하고, 앱에서는 브라우저 음성으로 읽습니다.
+- 목소리는 `scripts/question-lines.mjs`에서 바꿉니다 (`F1`~`F5`, `M1`~`M5`).
+- 모델 라이선스(OpenRAIL-M)에 따라 화면에 AI 음성임을 표시합니다.
 
 ### 로그 수집 켜기 (선택)
 

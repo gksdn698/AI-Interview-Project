@@ -15,6 +15,9 @@ import {
 } from "@/lib/questions";
 import { PRESSURE_QUESTIONS_STORAGE_KEY, type InterviewMode } from "@/lib/interview-options";
 import { isPressureQuestionSet } from "@/lib/pressure-questions";
+import questionAudio from "@/data/question-audio.json";
+import { questionAudioUrl } from "@/lib/question-audio";
+import { pickKoreanVoice, splitSentences } from "@/lib/question-voice";
 import { type AnswerMode } from "@/lib/practice-records";
 import { FOLLOW_UP_ANSWER_MIN, followUpId, insertAfter, isFollowUpResponse } from "@/lib/follow-up";
 import { isNetworkError, NETWORK_ERROR_MESSAGE, REQUEST_TIMEOUT_MESSAGE, toUserMessage } from "@/lib/user-error";
@@ -120,7 +123,10 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
 
   const recorder = useRef<Recorder | null>(null);
-  const questionUtterance = useRef<SpeechSynthesisUtterance | null>(null);
+  // 지금 읽는 질문의 문장들. 중지하거나 새로 읽으면 바뀌므로, 지난 음성의 이벤트를 가려내는 데도 씁니다.
+  const questionUtterances = useRef<SpeechSynthesisUtterance[] | null>(null);
+  /** 지금 재생 중인, 미리 만든 음성 파일. */
+  const questionPlayer = useRef<HTMLAudioElement | null>(null);
   const startedAt = useRef(0);
   const lastAdvanceAt = useRef(0);
   const followUpInFlight = useRef(false);
@@ -130,6 +136,11 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
 
   useEffect(() => {
     interviewTimer.current = startTimer();
+  }, []);
+
+  // 크롬은 음성 목록을 늦게 불러오므로, 듣기 버튼을 누르기 전에 미리 요청해 둡니다.
+  useEffect(() => {
+    if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
   }, []);
 
   useEffect(() => {
@@ -143,6 +154,8 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   useEffect(
     () => () => {
       recorder.current?.abort();
+      questionPlayer.current?.pause();
+      questionPlayer.current = null;
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -203,14 +216,45 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
   }
 
   function stopQuestionSpeech() {
+    questionPlayer.current?.pause();
+    questionPlayer.current = null;
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
     }
-    questionUtterance.current = null;
+    questionUtterances.current = null;
     setSpeakingQuestion(false);
   }
 
+  /** 미리 만든 음성 파일이 있으면 재생하고, 없거나 실패하면 브라우저 음성으로 읽습니다. */
   function speakQuestion() {
+    const url = questionAudioUrl(questionAudio, question);
+    if (!url) {
+      speakWithBrowserVoice();
+      return;
+    }
+
+    stopQuestionSpeech();
+    setVoiceMessage(null);
+    const player = new Audio(url);
+    questionPlayer.current = player;
+    setSpeakingQuestion(true);
+    player.onended = () => {
+      if (questionPlayer.current !== player) return;
+      questionPlayer.current = null;
+      setSpeakingQuestion(false);
+    };
+    // 파일을 못 불러오면 오류 이벤트와 play() 거부가 함께 올 수 있어, 먼저 온 것만 처리합니다.
+    const fallBack = () => {
+      if (questionPlayer.current !== player) return;
+      questionPlayer.current = null;
+      setSpeakingQuestion(false);
+      speakWithBrowserVoice();
+    };
+    player.onerror = fallBack;
+    player.play().catch(fallBack);
+  }
+
+  function speakWithBrowserVoice() {
     if (
       typeof window === "undefined" ||
       !("speechSynthesis" in window) ||
@@ -221,36 +265,54 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
     }
 
     const synthesis = window.speechSynthesis;
-    synthesis.cancel();
-
-    const utterance = new SpeechSynthesisUtterance(question.text);
-    utterance.lang = "ko-KR";
-    utterance.rate = 0.95;
-    const koreanVoice = synthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith("ko"));
-    if (koreanVoice) utterance.voice = koreanVoice;
-
-    questionUtterance.current = utterance;
     setVoiceMessage(null);
-    setSpeakingQuestion(true);
 
-    utterance.onend = () => {
-      if (questionUtterance.current !== utterance) return;
-      questionUtterance.current = null;
-      setSpeakingQuestion(false);
-    };
-    utterance.onerror = (event) => {
-      if (questionUtterance.current !== utterance) return;
-      questionUtterance.current = null;
-      setSpeakingQuestion(false);
-      if (event.error !== "canceled" && event.error !== "interrupted") {
-        setVoiceMessage("질문 음성을 재생하지 못했어요. 브라우저의 음성 설정을 확인해 주세요.");
-      }
+    // 꼬리질문에는 답변 내용이 들어갈 수 있어 기기 내 음성만 고릅니다.
+    // 온라인 음성은 읽을 글자를 브라우저 회사 서버로 보냅니다.
+    const play = (localOnly: boolean) => {
+      synthesis.cancel();
+      const voice = pickKoreanVoice(synthesis.getVoices(), {
+        speakerIndex: mode === "pressure" ? activePanelIndex : 0,
+        localOnly,
+      });
+      const utterances = splitSentences(question.text).map((sentence) => {
+        const utterance = new SpeechSynthesisUtterance(sentence);
+        utterance.lang = "ko-KR";
+        if (voice) utterance.voice = voice;
+        return utterance;
+      });
+      questionUtterances.current = utterances;
+      setSpeakingQuestion(true);
+
+      utterances.forEach((utterance, index) => {
+        utterance.onend = () => {
+          if (questionUtterances.current !== utterances || index < utterances.length - 1) return;
+          questionUtterances.current = null;
+          setSpeakingQuestion(false);
+        };
+        utterance.onerror = (event) => {
+          if (questionUtterances.current !== utterances) return;
+          const canceled = event.error === "canceled" || event.error === "interrupted";
+          // 온라인 음성이 실패하면 기기 내 음성으로 한 번 더 읽습니다.
+          if (!canceled && voice && !voice.localService) {
+            play(true);
+            return;
+          }
+          questionUtterances.current = null;
+          setSpeakingQuestion(false);
+          if (!canceled) {
+            synthesis.cancel();
+            setVoiceMessage("질문 음성을 재생하지 못했어요. 브라우저의 음성 설정을 확인해 주세요.");
+          }
+        };
+        synthesis.speak(utterance);
+      });
     };
 
     try {
-      synthesis.speak(utterance);
+      play(Boolean(question.followUpOf));
     } catch (error) {
-      questionUtterance.current = null;
+      questionUtterances.current = null;
       setSpeakingQuestion(false);
       setVoiceMessage(
         `질문 음성을 재생하지 못했어요: ${error instanceof Error ? error.message : String(error)}`,
@@ -638,6 +700,9 @@ export default function InterviewSession({ role, type, mode, questions }: Interv
             >
               {speakingQuestion ? "질문 읽기 중지" : "면접관 질문 듣기"}
             </button>
+            {questionAudioUrl(questionAudio, question) && (
+              <p className="mt-2 text-xs text-zinc-500">면접관 목소리는 AI로 만든 음성이에요.</p>
+            )}
             {voiceMessage && (
               <p role="alert" className="mt-2 text-sm text-amber-700 dark:text-amber-300">
                 {voiceMessage}

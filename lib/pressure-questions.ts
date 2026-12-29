@@ -108,22 +108,31 @@ export function getPreparedPressureQuestionPool(
   return preparedQuestions[role][type];
 }
 
+/** 압박면접 면접관 수. PRESSURE_PANEL_MEMBERS의 길이와 같습니다. */
+const PANEL_SIZE = 3;
+
+/** 준비된 질문 전체. speakerIndex는 담당 면접관 번호이며, 음성 파일의 목소리와 맞습니다. */
+export function listPreparedPressureQuestions(role: InterviewRole, type: InterviewType) {
+  return getPreparedPressureQuestionPool(role, type).map((text, index) => ({
+    id: `prepared-${roleIds[role]}-${typeIds[type]}-${index + 1}`,
+    text,
+    speakerIndex: index % PANEL_SIZE,
+  }));
+}
+
+/** 면접관마다 자기 담당 질문에서 하나씩 뽑습니다. 순서는 면접관 순서입니다. */
 export function getPreparedPressureQuestionSet(
   role: InterviewRole,
   type: InterviewType,
   random: () => number = Math.random,
 ): PressureQuestionSet {
-  const shuffled = getPreparedPressureQuestionPool(role, type).map((text, index) => ({ text, index }));
-  for (let index = 0; index < 3; index += 1) {
-    const swapIndex = index + Math.floor(random() * (shuffled.length - index));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-
+  const all = listPreparedPressureQuestions(role, type);
   return {
-    questions: shuffled.slice(0, 3).map(({ text, index }) => ({
-      id: `prepared-${roleIds[role]}-${typeIds[type]}-${index + 1}`,
-      text,
-    })),
+    questions: Array.from({ length: PANEL_SIZE }, (_, speakerIndex) => {
+      const own = all.filter((question) => question.speakerIndex === speakerIndex);
+      const { id, text } = own[Math.floor(random() * own.length)];
+      return { id, text };
+    }),
   };
 }
 
