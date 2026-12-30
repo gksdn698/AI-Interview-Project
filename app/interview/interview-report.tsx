@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import CoachAgentPanel from "./coach-agent-panel";
+import type { CoachAnswer, CoachInput, PastSession } from "@/lib/coach-agent";
 import { countFillerWords, countSyllables, speedLabel, syllablesPerMinute } from "@/lib/analysis";
 import type { FeedbackRequest, FeedbackResponse } from "@/lib/feedback";
 import { isFeedbackResponse } from "@/lib/feedback";
@@ -47,6 +49,7 @@ export default function InterviewReport({
   const { account } = useAccount();
   const [feedback, setFeedback] = useState<FeedbackResponse | null>(null);
   const [loadingFeedback, setLoadingFeedback] = useState(false);
+  const [coachRunning, setCoachRunning] = useState(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [practiceSaveStatus, setPracticeSaveStatus] = useState<PracticeSaveStatus>("idle");
   const [practiceSaveError, setPracticeSaveError] = useState<string | null>(null);
@@ -262,8 +265,70 @@ export default function InterviewReport({
             ? "checking"
             : practiceSaveStatus;
 
+  /** 받은 피드백을 화면에 표시하고, 답변 내용 저장에 동의했으면 기록에도 남깁니다. */
+  async function applyFeedback(payload: FeedbackResponse) {
+    feedbackRef.current = payload;
+    setFeedback(payload);
+    setFeedbackError(null);
+    setFeedbackSaveError(null);
+    if (account.status === "ready" && account.practiceContent && savedSessionId.current) {
+      try {
+        await persistContent(savedSessionId.current, payload);
+      } catch {
+        setFeedbackSaveError("피드백은 만들었지만 마이페이지에 저장하지 못했어요.");
+      }
+    }
+  }
+
+  const coachAnswers = useMemo<CoachAnswer[]>(
+    () =>
+      questions.map((question, index) => ({
+        questionId: question.id,
+        question: question.text,
+        answer: answers[index]?.trim() ?? "",
+        mode: answerModes[index] ?? "text",
+        durationSec: speechDurations[index] ?? 0,
+      })),
+    [answerModes, answers, questions, speechDurations],
+  );
+  const coachHistory: CoachInput["history"] =
+    account.status !== "ready"
+      ? { available: false, reason: "로그인하지 않아 지난 연습과 비교하지 않았어요." }
+      : !account.practiceSync
+        ? { available: false, reason: "분석 수치 저장에 동의하지 않아 지난 연습과 비교하지 않았어요." }
+        : !coachAnswers.some((item) => item.answer && item.mode === "voice")
+          ? { available: false, reason: "이번에 음성 답변이 없어 지난 연습과 비교하지 않았어요." }
+          : { available: true };
+
+  /** AI 코치의 지난 기록 비교: 본인의 바로 전 음성 연습 요약 수치만 읽습니다 (RLS로 본인 행만 보임). */
+  async function loadPastSession(signal: AbortSignal): Promise<PastSession | null> {
+    const supabase = getSupabase();
+    if (!supabase || account.status !== "ready" || !account.practiceSync) return null;
+    if (saveStarted.current && !savedSessionId.current) {
+      throw new Error("이번 기록을 저장하는 중이라 지난 연습과 비교하지 못했어요.");
+    }
+    let query = supabase
+      .from("practice_sessions")
+      .select("created_at, avg_speed_spm, total_filler_count, total_duration_sec")
+      .eq("user_id", account.userId)
+      .not("total_filler_count", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    // 방금 자동 저장된 이번 연습은 비교 대상에서 뺍니다.
+    if (savedSessionId.current) query = query.neq("id", savedSessionId.current);
+    const { data, error } = await query.abortSignal(signal).maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    return {
+      createdAt: String(data.created_at),
+      avgSpeedSpm: data.avg_speed_spm === null ? null : Number(data.avg_speed_spm),
+      fillerCount: Number(data.total_filler_count),
+      durationSec: Number(data.total_duration_sec ?? 0),
+    };
+  }
+
   async function requestFeedback() {
-    if (requestItems.length === 0 || loadingFeedback) return;
+    if (requestItems.length === 0 || loadingFeedback || coachRunning) return;
     if (requestTooLong) {
       setFeedbackError("AI 분석에 보낼 답변이 너무 길어요. 답변당 5,000자, 전체 20,000자 이내로 줄여 주세요.");
       return;
@@ -300,16 +365,7 @@ export default function InterviewReport({
       }
       sendLog({ event: "ai_feedback", level: "info", durationMs: elapsedMs(), statusCode: response.status });
 
-      feedbackRef.current = payload;
-      setFeedback(payload);
-      setFeedbackSaveError(null);
-      if (account.status === "ready" && account.practiceContent && savedSessionId.current) {
-        try {
-          await persistContent(savedSessionId.current, payload);
-        } catch {
-          setFeedbackSaveError("피드백은 만들었지만 마이페이지에 저장하지 못했어요.");
-        }
-      }
+      await applyFeedback(payload);
     } catch (error) {
       const errorCode = errorCodeOf(error);
       sendLog({ event: "ai_feedback", level: apiFailLevel(undefined, errorCode), durationMs: elapsedMs(), errorCode });
@@ -346,7 +402,7 @@ export default function InterviewReport({
           <button
             type="button"
             onClick={requestFeedback}
-            disabled={requestItems.length === 0 || requestTooLong || loadingFeedback}
+            disabled={requestItems.length === 0 || requestTooLong || loadingFeedback || coachRunning}
             className="mt-3 rounded-lg bg-orange-600 px-4 py-2.5 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loadingFeedback
@@ -360,6 +416,19 @@ export default function InterviewReport({
             <p className="mt-2">AI 분석은 답변당 5,000자, 전체 20,000자까지 지원합니다.</p>
           )}
         </div>
+
+        <CoachAgentPanel
+          role={role}
+          type={type}
+          mode={mode}
+          answers={coachAnswers}
+          existingFeedback={feedback}
+          history={coachHistory}
+          loadPastSession={loadPastSession}
+          disabled={loadingFeedback}
+          onRunningChange={setCoachRunning}
+          onFeedback={(payload) => void applyFeedback(payload)}
+        />
 
         <section className="mt-5 rounded-xl border border-zinc-200 p-4 text-sm leading-6 dark:border-zinc-800">
           {practiceSaveDisplayStatus === "no-answers" && (
