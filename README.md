@@ -75,6 +75,7 @@
 | FAQ 챗봇 | 오른쪽 아래 "궁금한 점" 버튼. 카테고리 → 질문을 눌러 정해진 답변을 보여 줌 (AI 호출 없음) |
 | 공통 헤더 | PC는 마우스를 올리면 전체 하위 메뉴가 펼쳐지는 메가 메뉴, 모바일은 ☰ 버튼이나 왼쪽→오른쪽 스와이프로 여는 왼쪽 메뉴. 오른쪽에 휴대폰 아이콘(QR 버튼)과 마이페이지로 가는 닉네임 |
 | QR 코드로 휴대폰 이동 | 헤더의 휴대폰 아이콘을 누르면 지금 보고 있는 페이지의 QR 코드를 띄워, PC에서 보던 화면을 휴대폰으로 바로 열 수 있음 |
+| 카카오톡 공유하기 | PC 헤더와 모바일 메뉴에서는 서비스 소개를, 커뮤니티 글 아래에서는 글 제목과 링크를 공유. 면접 답변과 리포트는 공유하지 않음 |
 
 ### 안정성
 
@@ -139,7 +140,7 @@
 
 ## 개인정보 보호
 
-- 개인정보 처리방침: `/privacy` (현재 버전 `2026-12-v9`). 처리 위탁(Supabase, Vercel), 국외 이전(Google Gemini), 보유 기간, 파기, 보호책임자를 적었습니다.
+- 개인정보 처리방침: `/privacy` (현재 버전 `2026-12-v10`). 처리 위탁(Supabase, Vercel), 국외 이전(Google Gemini), 보유 기간, 파기, 보호책임자를 적었습니다.
 - AI 피드백과 AI 꼬리질문은 사용자가 요청할 때 질문·답변 텍스트만 Gemini API로 보냅니다. 음성 파일은 보내지 않습니다. Gemini API 무료 등급에서는 입력과 출력이 Google의 제품 개선에 쓰일 수 있어 전송 전에 화면에서 알립니다.
 - 크롬 음성 인식은 음성을 Google 서버로 보낼 수 있어 처리방침에 적었습니다.
 - Gemini API 키는 서버(Route Handler)에서만 씁니다.
@@ -202,6 +203,7 @@ app/
   layout.tsx              ← 공통 헤더, FAQ 챗봇 버튼, 오프라인 안내
   site-header.tsx         ← 반응형 헤더 (메가 메뉴, 모바일 스와이프 메뉴)
   mobile-qr-button.tsx    ← 지금 페이지를 휴대폰으로 여는 QR 버튼
+  kakao-share-button.tsx  ← 카카오톡 공유 버튼
   offline-banner.tsx      ← 인터넷 끊김 안내
   faq-chat.tsx, faq-chat-widget.tsx ← 버튼식 FAQ 챗봇
   page.tsx                ← 면접 설정
@@ -247,6 +249,7 @@ npm run build
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
 GEMINI_API_KEY=...
+NEXT_PUBLIC_KAKAO_JS_KEY=...   # 선택: 없으면 카카오톡 공유 버튼이 숨겨짐
 ```
 
 Vercel에서는 **Settings → Environment Variables**에 같은 값을 넣고 다시 배포합니다.
@@ -263,6 +266,12 @@ npm run audio            # 새 질문이나 문구가 바뀐 질문만 만듦
 - 질문 문구를 바꾸고 음성을 다시 만들지 않으면 `npm test`가 실패하고, 앱에서는 브라우저 음성으로 읽습니다.
 - 목소리는 `scripts/question-lines.mjs`에서 바꿉니다 (`F1`~`F5`, `M1`~`M5`).
 - 모델 라이선스(OpenRAIL-M)에 따라 화면에 AI 음성임을 표시합니다.
+
+### 카카오톡 공유 켜기 (선택)
+
+1. [카카오디벨로퍼스](https://developers.kakao.com)에서 앱을 만들고 **앱 → 플랫폼 키 → JavaScript 키**를 복사
+2. 같은 키의 **JavaScript SDK 도메인**과 **앱 → 제품 링크 관리 → 웹 도메인**에 배포 주소와 `http://localhost:3000` 등록
+3. `NEXT_PUBLIC_KAKAO_JS_KEY`를 `.env.local`과 Vercel 환경변수에 넣고 다시 배포
 
 ### 로그 수집 켜기 (선택)
 

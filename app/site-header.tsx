@@ -10,7 +10,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import AuthButton from "@/app/auth-button";
+import KakaoShareButton from "@/app/kakao-share-button";
 import MobileQrButton from "@/app/mobile-qr-button";
+import { SITE_SHARE } from "@/lib/kakao-share";
 import { useAccount } from "@/lib/use-account";
 
 type MenuGroup = {
@@ -219,6 +221,7 @@ function HeaderBar({ pathname }: { pathname: string }) {
 
           <div className="hidden shrink-0 items-center gap-3 lg:flex">
             <MobileQrButton />
+            <KakaoShareButton content={SITE_SHARE} variant="icon" />
             <span aria-hidden="true" className="h-5 w-px bg-stone-200 dark:bg-zinc-800" />
             <AuthButton />
           </div>
@@ -332,6 +335,9 @@ function MobileDrawer({
               </div>
             ))}
           </nav>
+          <div className="mt-4">
+            <KakaoShareButton content={SITE_SHARE} />
+          </div>
           <p className="mt-6 text-xs text-zinc-400">화면을 왼쪽으로 밀어도 메뉴가 닫혀요.</p>
         </div>
       </div>
