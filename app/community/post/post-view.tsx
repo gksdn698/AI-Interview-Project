@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuthorName, Chip, Difficulty, ExperienceBadge, ResultBadge } from "@/app/community/board-list";
 import { CenterMessage, useCommunityViewer } from "@/app/community/community-shell";
+import KakaoShareButton from "@/app/kakao-share-button";
 import { deletePost, formatPostDate, getPost, type Post } from "@/lib/community";
+import { postShare } from "@/lib/kakao-share";
 import { BOARD_LABELS, canManagePost, formatInterviewMonth } from "@/lib/posts";
 import { toUserMessage } from "@/lib/user-error";
 import { errorCodeOf, sendLog } from "@/lib/logger";
@@ -107,6 +109,10 @@ function PostDetail({ id }: { id: string }) {
 
         <div className="mt-6 border-t border-stone-200 pt-6 text-[15px] leading-7 whitespace-pre-wrap break-words dark:border-zinc-800">
           {post.body}
+        </div>
+
+        <div className="mt-8">
+          <KakaoShareButton content={postShare(post)} />
         </div>
 
         {canManage && (

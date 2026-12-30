@@ -54,6 +54,7 @@
 | --- | --- |
 | 말 습관 분석 | 음절 수와 녹음 시간으로 말 속도(분당 음절 수) 계산, 한국어 말버릇 후보 집계 |
 | AI 피드백 | 요청할 때만 질문·답변 텍스트를 서버를 거쳐 Gemini로 보내 적합도, 강점, 보완점, 예시 답변 생성 |
+| AI 코치 (면접 코치 Agent) | 결과 리포트에서 "AI 코치 실행"을 누르면 말 습관 분석 → AI 피드백 → 재연습 질문 → 지난 연습 비교 중 필요한 도구를 골라 실행하고, 우선 보완할 답변 1개와 다음 행동을 제안. 판단 3회·도구 5회·60초 제한, 지난 연습 비교는 분석 수치 저장에 동의한 회원만 |
 | 결과 리포트 | 질문별 답변, 말 속도, 말버릇, AI 피드백을 한 화면에 정리 |
 
 ### 회원
@@ -75,6 +76,7 @@
 | FAQ 챗봇 | 오른쪽 아래 "궁금한 점" 버튼. 카테고리 → 질문을 눌러 정해진 답변을 보여 줌 (AI 호출 없음) |
 | 공통 헤더 | PC는 마우스를 올리면 전체 하위 메뉴가 펼쳐지는 메가 메뉴, 모바일은 ☰ 버튼이나 왼쪽→오른쪽 스와이프로 여는 왼쪽 메뉴. 오른쪽에 휴대폰 아이콘(QR 버튼)과 마이페이지로 가는 닉네임 |
 | QR 코드로 휴대폰 이동 | 헤더의 휴대폰 아이콘을 누르면 지금 보고 있는 페이지의 QR 코드를 띄워, PC에서 보던 화면을 휴대폰으로 바로 열 수 있음 |
+| 카카오톡 공유하기 | PC 헤더와 모바일 메뉴에서는 서비스 소개를, 커뮤니티 글 아래에서는 글 제목과 링크를 공유. 면접 답변과 리포트는 공유하지 않음 |
 
 ### 안정성
 
@@ -139,8 +141,8 @@
 
 ## 개인정보 보호
 
-- 개인정보 처리방침: `/privacy` (현재 버전 `2026-12-v9`). 처리 위탁(Supabase, Vercel), 국외 이전(Google Gemini), 보유 기간, 파기, 보호책임자를 적었습니다.
-- AI 피드백과 AI 꼬리질문은 사용자가 요청할 때 질문·답변 텍스트만 Gemini API로 보냅니다. 음성 파일은 보내지 않습니다. Gemini API 무료 등급에서는 입력과 출력이 Google의 제품 개선에 쓰일 수 있어 전송 전에 화면에서 알립니다.
+- 개인정보 처리방침: `/privacy` (현재 버전 `2026-12-v11`). 처리 위탁(Supabase, Vercel), 국외 이전(Google Gemini), 보유 기간, 파기, 보호책임자를 적었습니다.
+- AI 피드백, AI 꼬리질문, AI 코치는 사용자가 요청할 때 질문·답변 텍스트만 Gemini API로 보냅니다. AI 코치의 다음 도구 판단에는 적합도·글자 수·말버릇 횟수 같은 상태만 보냅니다. 음성 파일은 보내지 않습니다. Gemini API 무료 등급에서는 입력과 출력이 Google의 제품 개선에 쓰일 수 있어 전송 전에 화면에서 알립니다.
 - 크롬 음성 인식은 음성을 Google 서버로 보낼 수 있어 처리방침에 적었습니다.
 - Gemini API 키는 서버(Route Handler)에서만 씁니다.
 - Supabase `service_role` 키는 로그 저장용 Edge Function 안에서만 씁니다. Supabase가 함수 환경변수로 넣어 주므로 프런트엔드 코드, `.env`, GitHub 어디에도 없습니다.
@@ -157,7 +159,7 @@
 | 스타일 | Tailwind CSS 4 |
 | 음성 | Web Speech API (SpeechRecognition, speechSynthesis) |
 | LLM | Google Gemini API (`gemini-3.8-flash` 우선, `gemini-3.5-flash-lite`와 `gemini-3.6-flash` 대체, JSON 응답) |
-| 서버 API | Next.js Route Handler (`app/api/feedback`, `app/api/follow-up`, `app/api/pressure-questions`) |
+| 서버 API | Next.js Route Handler (`app/api/feedback`, `app/api/follow-up`, `app/api/coach-plan`, `app/api/pressure-questions`) |
 | 로그 수집 | Supabase Edge Function (Deno, `supabase/functions/log-event`) + Next.js `instrumentation-client.ts` |
 | 인증 | Supabase Auth (구글 로그인, `@supabase/ssr`) |
 | DB | Supabase PostgreSQL + RLS + pg_cron |
@@ -202,6 +204,7 @@ app/
   layout.tsx              ← 공통 헤더, FAQ 챗봇 버튼, 오프라인 안내
   site-header.tsx         ← 반응형 헤더 (메가 메뉴, 모바일 스와이프 메뉴)
   mobile-qr-button.tsx    ← 지금 페이지를 휴대폰으로 여는 QR 버튼
+  kakao-share-button.tsx  ← 카카오톡 공유 버튼
   offline-banner.tsx      ← 인터넷 끊김 안내
   faq-chat.tsx, faq-chat-widget.tsx ← 버튼식 FAQ 챗봇
   page.tsx                ← 면접 설정
@@ -247,6 +250,7 @@ npm run build
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
 GEMINI_API_KEY=...
+NEXT_PUBLIC_KAKAO_JS_KEY=...   # 선택: 없으면 카카오톡 공유 버튼이 숨겨짐
 ```
 
 Vercel에서는 **Settings → Environment Variables**에 같은 값을 넣고 다시 배포합니다.
@@ -263,6 +267,12 @@ npm run audio            # 새 질문이나 문구가 바뀐 질문만 만듦
 - 질문 문구를 바꾸고 음성을 다시 만들지 않으면 `npm test`가 실패하고, 앱에서는 브라우저 음성으로 읽습니다.
 - 목소리는 `scripts/question-lines.mjs`에서 바꿉니다 (`F1`~`F5`, `M1`~`M5`).
 - 모델 라이선스(OpenRAIL-M)에 따라 화면에 AI 음성임을 표시합니다.
+
+### 카카오톡 공유 켜기 (선택)
+
+1. [카카오디벨로퍼스](https://developers.kakao.com)에서 앱을 만들고 **앱 → 플랫폼 키 → JavaScript 키**를 복사
+2. 같은 키의 **JavaScript SDK 도메인**과 **앱 → 제품 링크 관리 → 웹 도메인**에 배포 주소와 `http://localhost:3000` 등록
+3. `NEXT_PUBLIC_KAKAO_JS_KEY`를 `.env.local`과 Vercel 환경변수에 넣고 다시 배포
 
 ### 로그 수집 켜기 (선택)
 

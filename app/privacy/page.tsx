@@ -42,7 +42,7 @@ export default function PrivacyPage() {
           <tr className="border-t border-zinc-200 dark:border-zinc-800">
             <td className="py-2 pr-3">선택</td>
             <td className="py-2 pr-3">연습 분석 수치(직무·면접 유형, 말 속도, 말버릇 횟수, 답변 시간, 답변 관련성 등급)</td>
-            <td className="py-2 pr-3">여러 기기에서 연습 기록 확인</td>
+            <td className="py-2 pr-3">여러 기기에서 연습 기록 확인, AI 코치에서 지난 연습과 비교</td>
             <td className="py-2">저장 후 1년이 지나면 자동 삭제. 동의 철회나 탈퇴 시 즉시 삭제</td>
           </tr>
           <tr className="border-t border-zinc-200 dark:border-zinc-800">
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           </tr>
           <tr className="border-b border-zinc-200 dark:border-zinc-800">
             <td className="py-2 pr-3">Vercel Inc.</td>
-            <td className="py-2 pr-3">웹사이트 호스팅, AI 피드백·꼬리질문 요청 전달(답변 텍스트가 거쳐 가며 저장하지 않음)</td>
+            <td className="py-2 pr-3">웹사이트 호스팅, AI 피드백·꼬리질문·AI 코치 요청 전달(답변 텍스트가 거쳐 가며 저장하지 않음)</td>
             <td className="py-2">미국</td>
           </tr>
         </tbody>
@@ -100,7 +100,7 @@ export default function PrivacyPage() {
 
       <h2 className="mt-8 text-lg font-bold">4. 국외 이전</h2>
       <p className="mt-2">
-        AI 피드백이나 AI 꼬리질문을 쓰면 아래와 같이 개인정보가 국외로 이전됩니다. 로그인 여부와 관계없이 해당됩니다.
+        AI 피드백, AI 꼬리질문, AI 코치를 쓰면 아래와 같이 개인정보가 국외로 이전됩니다. 로그인 여부와 관계없이 해당됩니다.
       </p>
       <dl className="mt-3 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
         <dt className="font-semibold">이전받는 자</dt>
@@ -108,11 +108,11 @@ export default function PrivacyPage() {
         <dt className="font-semibold">이전 국가</dt>
         <dd>미국 등 Google 데이터센터가 있는 국가</dd>
         <dt className="font-semibold">이전 시기·방법</dt>
-        <dd>결과 화면에서 AI 피드백을 요청하거나, 면접 중 &quot;AI 꼬리질문 받기&quot;를 누를 때마다 HTTPS로 전송</dd>
+        <dd>결과 화면에서 AI 피드백을 요청하거나 &quot;AI 코치 실행&quot;을 누를 때, 면접 중 &quot;AI 꼬리질문 받기&quot;를 누를 때마다 HTTPS로 전송</dd>
         <dt className="font-semibold">이전 항목</dt>
-        <dd>면접 질문과 답변 텍스트 (음성, 이메일, 닉네임은 보내지 않음). 꼬리질문은 방금 답한 질문 하나와 그 답변만 보냄</dd>
+        <dd>면접 질문과 답변 텍스트 (음성, 이메일, 닉네임은 보내지 않음). 꼬리질문은 방금 답한 질문 하나와 그 답변만 보냄. AI 코치는 질문·답변 텍스트와 함께, 다음 작업을 고르기 위해 완료한 작업, 답변별 적합도·글자 수·말버릇 횟수, 지난 기록 비교 가능 여부를 보내며 저장된 지난 연습 수치는 보내지 않음</dd>
         <dt className="font-semibold">이전 목적</dt>
-        <dd>답변 피드백 생성, 답변에 이어지는 꼬리질문 생성</dd>
+        <dd>답변 피드백 생성, 답변에 이어지는 꼬리질문 생성, 다시 연습할 답변과 질문 제안</dd>
         <dt className="font-semibold">보유 기간</dt>
         <dd>
           Google의 Gemini API 이용약관에 따름. take2는 무료 등급을 쓰므로 입력과 출력이 Google의 제품 개선에 사용되고 사람이
@@ -120,7 +120,7 @@ export default function PrivacyPage() {
         </dd>
         <dt className="font-semibold">거부 방법</dt>
         <dd>
-          AI 피드백을 요청하지 않고 AI 꼬리질문 버튼을 누르지 않으면 이전되지 않습니다. 거부해도 면접 연습과 기본 말버릇 리포트는 그대로 쓸 수 있습니다. FAQ 챗봇은 미리 적어 둔 답을 보여 주기만 해서 아무것도 전송하지 않습니다. 실명이나
+          AI 피드백을 요청하지 않고 AI 꼬리질문과 AI 코치 버튼을 누르지 않으면 이전되지 않습니다. 거부해도 면접 연습과 기본 말버릇 리포트는 그대로 쓸 수 있습니다. FAQ 챗봇은 미리 적어 둔 답을 보여 주기만 해서 아무것도 전송하지 않습니다. 실명이나
           연락처 같은 개인정보는 답변에 넣지 마세요.
         </dd>
       </dl>
@@ -154,6 +154,11 @@ export default function PrivacyPage() {
         <li>로그인한 경우 로그인 상태를 유지하려고 브라우저 쿠키에 로그인 토큰을 저장합니다. 로그아웃하면 지워집니다.</li>
         <li>압박면접 질문은 면접 화면으로 넘기는 동안 브라우저 탭 저장소(sessionStorage)에 잠시 두며, 탭을 닫으면 지워집니다.</li>
         <li>광고나 방문 분석용 쿠키는 쓰지 않습니다.</li>
+        <li>
+          카카오톡 공유 버튼을 누르거나 버튼에 마우스를 올리면 카카오 서버에 접속해 공유 기능을 불러옵니다. 이때 IP 주소와 브라우저
+          정보가 카카오에 전달될 수 있습니다. 공유 내용은 서비스 소개나 커뮤니티 글 제목과 링크뿐이며, 면접 답변과 리포트는 보내지
+          않습니다. 버튼을 쓰지 않으면 접속하지 않습니다.
+        </li>
         <li>브라우저 설정에서 쿠키를 거부할 수 있습니다. 거부하면 로그인은 쓸 수 없지만 면접 연습은 그대로 쓸 수 있습니다.</li>
       </ul>
 
